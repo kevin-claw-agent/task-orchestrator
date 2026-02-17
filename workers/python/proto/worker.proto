@@ -1,0 +1,80 @@
+syntax = "proto3";
+
+package taskorchestrator;
+
+// Task message
+message Task {
+  string id = 1;
+  string type = 2;
+  string payload = 3;  // JSON string
+  int32 priority = 4;
+  int32 max_retries = 5;
+  int32 timeout_seconds = 6;
+  string idempotency_key = 7;
+}
+
+// Task result
+message TaskResult {
+  string task_id = 1;
+  bool success = 2;
+  string output = 3;  // JSON string
+  string error = 4;
+  int32 duration_ms = 5;
+}
+
+// Heartbeat
+message HeartbeatRequest {
+  string worker_id = 1;
+  repeated string types = 2;
+  string status = 3;
+}
+
+message HeartbeatResponse {
+  bool accepted = 1;
+}
+
+// Task request/response
+message TaskRequest {
+  string worker_id = 1;
+  repeated string types = 2;
+}
+
+message TaskResponse {
+  oneof result {
+    Task task = 1;
+    bool empty = 2;
+  }
+}
+
+// Task completion
+message CompleteTaskRequest {
+  string worker_id = 1;
+  string task_id = 2;
+  bool success = 3;
+  string output = 4;
+  string error = 5;
+  int32 duration_ms = 6;
+}
+
+message CompleteTaskResponse {
+  bool accepted = 1;
+}
+
+// Worker service
+service WorkerService {
+  rpc SendHeartbeat(HeartbeatRequest) returns (HeartbeatResponse);
+  rpc GetTask(TaskRequest) returns (TaskResponse);
+  rpc CompleteTask(CompleteTaskRequest) returns (CompleteTaskResponse);
+  rpc StreamTasks(TaskRequest) returns (stream Task);
+}
+
+// Health check
+message HealthRequest {}
+
+message HealthResponse {
+  string status = 1;
+}
+
+service HealthService {
+  rpc Check(HealthRequest) returns (HealthResponse);
+}

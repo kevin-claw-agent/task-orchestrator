@@ -1,0 +1,6 @@
+{
+  "name": "task-orchestrator-python",
+  "version": "1.0.0",
+  "description": "Python worker runtime for task orchestrator",
+  "python": "^3.9"
+}
