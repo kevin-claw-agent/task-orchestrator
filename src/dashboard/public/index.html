@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task Orchestrator Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            line-height: 1.6;
+        }
+        .header {
+            background: #1e293b;
+            padding: 1rem 2rem;
+            border-bottom: 1px solid #334155;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .header h1 { font-size: 1.5rem; color: #60a5fa; }
+        .status-badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+        .status-healthy { background: #10b981; color: #064e3b; }
+        .status-warning { background: #f59e0b; color: #78350f; }
+        .status-error { background: #ef4444; color: #7f1d1d; }
+        .container { max-width: 1400px; margin: 0 auto; padding: 2rem; }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        .stat-card {
+            background: #1e293b;
+            padding: 1.5rem;
+            border-radius: 0.5rem;
+            border: 1px solid #334155;
+        }
+        .stat-card h3 {
+            font-size: 0.875rem;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 0.5rem;
+        }
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #f8fafc;
+        }
+        .stat-value.pending { color: #f59e0b; }
+        .stat-value.running { color: #3b82f6; }
+        .stat-value.completed { color: #10b981; }
+        .stat-value.failed { color: #ef4444; }
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        .card {
+            background: #1e293b;
+            border-radius: 0.5rem;
+            border: 1px solid #334155;
+            overflow: hidden;
+        }
+        .card-header {
+            padding: 1rem 1.5rem;
+            background: #252f47;
+            border-bottom: 1px solid #334155;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .card-title { font-size: 1rem; font-weight: 600; }
+        .card-body { padding: 1.5rem; }
+        .chart-container {
+            position: relative;
+            height: 250px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.875rem;
+        }
+        th, td {
+            padding: 0.75rem;
+            text-align: left;
+            border-bottom: 1px solid #334155;
+        }
+        th {
+            color: #94a3b8;
+            font-weight: 500;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.05em;
+        }
+        tr:hover { background: #252f47; }
+        .badge {
+            display: inline-block;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+        .badge-pending { background: #78350f; color: #fbbf24; }
+        .badge-running { background: #1e3a8a; color: #60a5fa; }
+        .badge-completed { background: #064e3b; color: #34d399; }
+        .badge-failed { background: #7f1d1d; color: #f87171; }
+        .badge-cancelled { background: #374151; color: #9ca3af; }
+        .worker-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .worker-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #10b981;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .worker-stale { background: #f59e0b; animation: none; }
+        .worker-offline { background: #ef4444; animation: none; }
+        .filters {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+        }
+        .filter-select {
+            background: #0f172a;
+            border: 1px solid #334155;
+            color: #e2e8f0;
+            padding: 0.5rem 1rem;
+            border-radius: 0.25rem;
+            font-size: 0.875rem;
+        }
+        .refresh-info {
+            font-size: 0.75rem;
+            color: #64748b;
+        }
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.875rem;
+        }
+        .connection-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #10b981;
+        }
+        .connection-dot.disconnected {
+            background: #ef4444;
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <h1>⚡ Task Orchestrator Dashboard</h1>
+        <div style="display: flex; align-items: center; gap: 1rem;">
+            <div class="connection-status">
+                <span class="connection-dot" id="connectionDot"></span>
+                <span id="connectionText">Connected</span>
+            </div>
+            <span class="status-badge status-healthy" id="systemStatus">Healthy</span>
+        </div>
+    </header>
+
+    <div class="container">
+        <!-- Stats Overview -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <h3>Pending Tasks</h3>
+                <div class="stat-value pending" id="pendingCount">0</div>
+            </div>
+            <div class="stat-card">
+                <h3>Running</h3>
+                <div class="stat-value running" id="runningCount">0</div>
+            </div>
+            <div class="stat-card">
+                <h3>Completed</h3>
+                <div class="stat-value completed" id="completedCount">0</div>
+            </div>
+            <div class="stat-card">
+                <h3>Failed</h3>
+                <div class="stat-value failed" id="failedCount">0</div>
+            </div>
+            <div class="stat-card">
+                <h3>Active Workers</h3>
+                <div class="stat-value" id="workerCount">0</div>
+            </div>
+            <div class="stat-card">
+                <h3>Success Rate</h3>
+                <div class="stat-value" id="successRate">-</div>
+            </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="grid-2">
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Queue Depth Over Time</span>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container">
+                        <canvas id="queueChart"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Task Execution Rate</span>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container">
+                        <canvas id="executionChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Workers -->
+        <div class="card" style="margin-bottom: 2rem;">
+            <div class="card-header">
+                <span class="card-title">Worker Nodes</span>
+                <span class="refresh-info" id="workerRefresh">Updated just now</span>
+            </div>
+            <div class="card-body">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Worker ID</th>
+                            <th>Hostname</th>
+                            <th>Supported Types</th>
+                            <th>Status</th>
+                            <th>Last Heartbeat</th>
+                        </tr>
+                    </thead>
+                    <tbody id="workersTable"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Tasks -->
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">Recent Tasks</span>
+                <div class="filters">
+                    <select class="filter-select" id="statusFilter">
+                        <option value="">All Status</option>
+                        <option value="pending">Pending</option>
+                        <option value="running">Running</option>
+                        <option value="completed">Completed</option>
+                        <option value="failed">Failed</option>
+                    </select>
+                    <select class="filter-select" id="typeFilter">
+                        <option value="">All Types</option>
+                    </select>
+                    <span class="refresh-info" id="tasksRefresh">Updated just now</span>
+                </div>
+            </div>
+            <div class="card-body">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Type</th>
+                            <th>Status</th>
+                            <th>Priority</th>
+                            <th>Created</th>
+                            <th>Updated</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tasksTable"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // SSE Connection
+        let eventSource;
+        let reconnectAttempts = 0;
+        const maxReconnectAttempts = 10;
+
+        // Chart instances
+        let queueChart, executionChart;
+
+        // Data buffers
+        const maxDataPoints = 20;
+        const queueData = { labels: [], pending: [], running: [] };
+        const executionData = { labels: [], completed: [], failed: [] };
+
+        function initCharts() {
+            const chartOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: '#94a3b8' } } },
+                scales: {
+                    x: { ticks: { color: '#64748b' }, grid: { color: '#334155' } },
+                    y: { ticks: { color: '#64748b' }, grid: { color: '#334155' } }
+                }
+            };
+
+            queueChart = new Chart(document.getElementById('queueChart'), {
+                type: 'line',
+                data: {
+                    labels: queueData.labels,
+                    datasets: [
+                        { label: 'Pending', data: queueData.pending, borderColor: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.1)', tension: 0.4 },
+                        { label: 'Running', data: queueData.running, borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.1)', tension: 0.4 }
+                    ]
+                },
+                options: chartOptions
+            });
+
+            executionChart = new Chart(document.getElementById('executionChart'), {
+                type: 'bar',
+                data: {
+                    labels: executionData.labels,
+                    datasets: [
+                        { label: 'Completed', data: executionData.completed, backgroundColor: '#10b981' },
+                        { label: 'Failed', data: executionData.failed, backgroundColor: '#ef4444' }
+                    ]
+                },
+                options: chartOptions
+            });
+        }
+
+        function updateCharts(stats) {
+            const now = new Date().toLocaleTimeString();
+
+            // Queue depth
+            queueData.labels.push(now);
+            queueData.pending.push(stats.pending || 0);
+            queueData.running.push(stats.running || 0);
+
+            if (queueData.labels.length > maxDataPoints) {
+                queueData.labels.shift();
+                queueData.pending.shift();
+                queueData.running.shift();
+            }
+
+            queueChart.update('none');
+
+            // Execution rate (keep last 10 minutes)
+            executionData.labels.push(now);
+            executionData.completed.push(stats.completedLastMinute || 0);
+            executionData.failed.push(stats.failedLastMinute || 0);
+
+            if (executionData.labels.length > maxDataPoints) {
+                executionData.labels.shift();
+                executionData.completed.shift();
+                executionData.failed.shift();
+            }
+
+            executionChart.update('none');
+        }
+
+        function updateStats(stats) {
+            document.getElementById('pendingCount').textContent = stats.pending || 0;
+            document.getElementById('runningCount').textContent = stats.running || 0;
+            document.getElementById('completedCount').textContent = stats.completed || 0;
+            document.getElementById('failedCount').textContent = stats.failed || 0;
+            document.getElementById('workerCount').textContent = stats.activeWorkers || 0;
+            
+            const successRate = stats.totalProcessed > 0 
+                ? ((stats.completed / stats.totalProcessed) * 100).toFixed(1) + '%'
+                : '-';
+            document.getElementById('successRate').textContent = successRate;
+        }
+
+        function updateWorkers(workers) {
+            const tbody = document.getElementById('workersTable');
+            tbody.innerHTML = workers.map(w => {
+                const statusClass = w.status === 'active' ? '' : (w.status === 'draining' ? 'worker-stale' : 'worker-offline');
+                const timeAgo = formatTimeAgo(new Date(w.last_heartbeat));
+                return `
+                    <tr>
+                        <td>${w.id}</td>
+                        <td>${w.hostname}</td>
+                        <td>${(w.types || []).join(', ')}</td>
+                        <td>
+                            <div class="worker-status">
+                                <span class="worker-indicator ${statusClass}"></span>
+                                ${w.status}
+                            </div>
+                        </td>
+                        <td>${timeAgo}</td>
+                    </tr>
+                `;
+            }).join('');
+            document.getElementById('workerRefresh').textContent = 'Updated ' + new Date().toLocaleTimeString();
+        }
+
+        function updateTasks(tasks) {
+            const tbody = document.getElementById('tasksTable');
+            tbody.innerHTML = tasks.map(t => {
+                const statusClass = `badge-${t.status}`;
+                return `
+                    <tr>
+                        <td title="${t.id}">${t.id.slice(0, 8)}...</td>
+                        <td>${t.type}</td>
+                        <td><span class="badge ${statusClass}">${t.status}</span></td>
+                        <td>${t.priority}</td>
+                        <td>${formatTimeAgo(new Date(t.created_at))}</td>
+                        <td>${formatTimeAgo(new Date(t.updated_at))}</td>
+                    </tr>
+                `;
+            }).join('');
+            document.getElementById('tasksRefresh').textContent = 'Updated ' + new Date().toLocaleTimeString();
+            
+            // Update type filter
+            const types = [...new Set(tasks.map(t => t.type))];
+            const typeFilter = document.getElementById('typeFilter');
+            const currentValue = typeFilter.value;
+            typeFilter.innerHTML = '<option value="">All Types</option>' + 
+                types.map(t => `<option value="${t}">${t}</option>`).join('');
+            typeFilter.value = currentValue;
+        }
+
+        function formatTimeAgo(date) {
+            const seconds = Math.floor((new Date() - date) / 1000);
+            if (seconds < 60) return seconds + 's ago';
+            const minutes = Math.floor(seconds / 60);
+            if (minutes < 60) return minutes + 'm ago';
+            const hours = Math.floor(minutes / 60);
+            if (hours < 24) return hours + 'h ago';
+            return Math.floor(hours / 24) + 'd ago';
+        }
+
+        function connectSSE() {
+            if (eventSource) eventSource.close();
+
+            eventSource = new EventSource('/api/stream');
+
+            eventSource.onopen = () => {
+                reconnectAttempts = 0;
+                document.getElementById('connectionDot').classList.remove('disconnected');
+                document.getElementById('connectionText').textContent = 'Connected';
+            };
+
+            eventSource.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    if (data.type === 'stats') {
+                        updateStats(data.payload);
+                        updateCharts(data.payload);
+                    } else if (data.type === 'workers') {
+                        updateWorkers(data.payload);
+                    } else if (data.type === 'tasks') {
+                        updateTasks(data.payload);
+                    }
+                } catch (e) {
+                    console.error('Failed to parse SSE data:', e);
+                }
+            };
+
+            eventSource.onerror = () => {
+                document.getElementById('connectionDot').classList.add('disconnected');
+                document.getElementById('connectionText').textContent = 'Disconnected';
+                eventSource.close();
+                
+                if (reconnectAttempts < maxReconnectAttempts) {
+                    reconnectAttempts++;
+                    setTimeout(connectSSE, Math.min(1000 * reconnectAttempts, 30000));
+                }
+            };
+        }
+
+        // Filter handlers
+        document.getElementById('statusFilter').addEventListener('change', () => loadTasks());
+        document.getElementById('typeFilter').addEventListener('change', () => loadTasks());
+
+        async function loadTasks() {
+            const status = document.getElementById('statusFilter').value;
+            const type = document.getElementById('typeFilter').value;
+            const params = new URLSearchParams();
+            if (status) params.append('status', status);
+            if (type) params.append('type', type);
+            
+            try {
+                const res = await fetch(`/api/tasks?${params}`);
+                const data = await res.json();
+                updateTasks(data.tasks || []);
+            } catch (e) {
+                console.error('Failed to load tasks:', e);
+            }
+        }
+
+        // Initialize
+        initCharts();
+        connectSSE();
+        loadTasks();
+
+        // Refresh tasks every 5 seconds as backup
+        setInterval(loadTasks, 5000);
+    </script>
+</body>
+</html>
