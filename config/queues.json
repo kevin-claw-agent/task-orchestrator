@@ -1,0 +1,28 @@
+{
+  "queues": {
+    "tasks": {
+      "defaultJobOptions": {
+        "attempts": 3,
+        "backoff": {
+          "type": "exponential",
+          "delay": 2000
+        },
+        "removeOnComplete": 100,
+        "removeOnFail": 50
+      },
+      "limiter": {
+        "max": 100,
+        "duration": 1000
+      }
+    },
+    "priority": {
+      "maxConcurrency": 10,
+      "priorities": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    }
+  },
+  "deadLetterQueue": {
+    "enabled": true,
+    "maxRetries": 3,
+    "retentionHours": 168
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "retryPolicies": {
+    "default": {
+      "strategy": "exponential",
+      "maxRetries": 3,
+      "initialDelayMs": 2000,
+      "maxDelayMs": 60000,
+      "backoffMultiplier": 2
+    },
+    "linear": {
+      "strategy": "linear",
+      "maxRetries": 5,
+      "initialDelayMs": 1000,
+      "maxDelayMs": 30000
+    },
+    "fixed": {
+      "strategy": "fixed",
+      "maxRetries": 3,
+      "delayMs": 5000
+    },
+    "none": {
+      "strategy": "none",
+      "maxRetries": 0
+    }
+  },
+  "taskSpecific": {
+    "email.send": {
+      "policy": "exponential",
+      "maxRetries": 5,
+      "deadLetterAfterRetries": true
+    },
+    "payment.process": {
+      "policy": "fixed",
+      "maxRetries": 3,
+      "delayMs": 10000
+    },
+    "webhook.call": {
+      "policy": "exponential",
+      "maxRetries": 10,
+      "initialDelayMs": 1000,
+      "maxDelayMs": 300000
+    },
+    "python.compute": {
+      "policy": "linear",
+      "maxRetries": 2
+    }
+  }
+}

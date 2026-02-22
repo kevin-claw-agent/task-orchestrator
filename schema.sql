@@ -61,6 +61,33 @@ CREATE TABLE IF NOT EXISTS queue_stats (
     recorded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Cron jobs table: 定时任务配置
+CREATE TABLE IF NOT EXISTS cron_jobs (
+    name VARCHAR(100) PRIMARY KEY,
+    cron_expression VARCHAR(100) NOT NULL,
+    task_type VARCHAR(100) NOT NULL,
+    payload JSONB NOT NULL DEFAULT '{}',
+    priority INTEGER DEFAULT 5,
+    max_retries INTEGER DEFAULT 3,
+    timezone VARCHAR(50) DEFAULT 'UTC',
+    enabled BOOLEAN DEFAULT true,
+    last_run TIMESTAMP,
+    next_run TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Task archives table: 已完成任务归档
+CREATE TABLE IF NOT EXISTS task_archives (
+    id UUID PRIMARY KEY,
+    type VARCHAR(100) NOT NULL,
+    payload JSONB NOT NULL,
+    status VARCHAR(50) NOT NULL,
+    created_at TIMESTAMP NOT NULL,
+    completed_at TIMESTAMP,
+    archived_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Indexes
 CREATE INDEX idx_tasks_status ON tasks(status);
 CREATE INDEX idx_tasks_type ON tasks(type);
@@ -70,3 +97,5 @@ CREATE INDEX idx_task_runs_status ON task_runs(status);
 CREATE INDEX idx_workers_status ON workers(status);
 CREATE INDEX idx_workers_heartbeat ON workers(last_heartbeat);
 CREATE INDEX idx_idempotency_expires ON idempotency_keys(expires_at);
+CREATE INDEX idx_cron_jobs_enabled ON cron_jobs(enabled);
+CREATE INDEX idx_task_archives_archived_at ON task_archives(archived_at);

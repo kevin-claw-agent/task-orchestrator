@@ -1,0 +1,43 @@
+{
+  "workers": {
+    "node": {
+      "runtime": "node",
+      "script": "./src/worker/index.ts",
+      "handlersDir": "./src/handlers",
+      "concurrency": 5
+    },
+    "python": {
+      "runtime": "python",
+      "script": "./workers/python/src/task_orchestrator/worker.py",
+      "handlersDir": "./workers/python/handlers",
+      "concurrency": 5,
+      "requirements": "./workers/python/requirements.txt"
+    }
+  },
+  "handlerRegistry": {
+    "echo": {
+      "runtime": "node",
+      "module": "./handlers/echo"
+    },
+    "delay": {
+      "runtime": "node",
+      "module": "./handlers/delay"
+    },
+    "python.echo": {
+      "runtime": "python",
+      "module": "examples.handlers:echo_handler"
+    },
+    "python.compute": {
+      "runtime": "python",
+      "module": "examples.handlers:compute_handler"
+    },
+    "python.sleep": {
+      "runtime": "python",
+      "module": "examples.handlers:sleep_handler"
+    },
+    "python.data.transform": {
+      "runtime": "python",
+      "module": "examples.handlers:data_transform_handler"
+    }
+  }
+}
