@@ -1,0 +1,24 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    gcc \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy Python worker requirements
+COPY workers/python/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy Python worker source
+COPY workers/python/ .
+
+# Install the package
+RUN pip install -e .
+
+# Set environment variables
+ENV PYTHONUNBUFFERED=1
+ENV WORKER_NAME=python-worker
+
+CMD ["python", "-m", "task_orchestrator.worker"]
