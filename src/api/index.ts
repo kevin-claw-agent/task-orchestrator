@@ -1,16 +1,16 @@
 import express from 'express';
-import { createTask, getTask, listTasks, cancelTask } from './task-api';
+import { createTask, getTask, listTasks, cancelTask } from '../task-api';
 
-const app = express();
-app.use(express.json());
+const router = express.Router();
+router.use(express.json());
 
 // Health check
-app.get('/health', (req, res) => {
+router.get('/health', (req, res) => {
   res.json({ status: 'ok', service: 'task-orchestrator' });
 });
 
 // Create task
-app.post('/tasks', async (req, res) => {
+router.post('/tasks', async (req, res) => {
   try {
     const { type, payload, priority, maxRetries, timeoutSeconds, idempotencyKey, scheduledAt } = req.body;
     
@@ -36,7 +36,7 @@ app.post('/tasks', async (req, res) => {
 });
 
 // Get task
-app.get('/tasks/:id', async (req, res) => {
+router.get('/tasks/:id', async (req, res) => {
   try {
     const task = await getTask(req.params.id);
     if (!task) {
@@ -50,7 +50,7 @@ app.get('/tasks/:id', async (req, res) => {
 });
 
 // List tasks
-app.get('/tasks', async (req, res) => {
+router.get('/tasks', async (req, res) => {
   try {
     const { status, type, limit, offset } = req.query;
     const tasks = await listTasks({
@@ -67,7 +67,7 @@ app.get('/tasks', async (req, res) => {
 });
 
 // Cancel task
-app.post('/tasks/:id/cancel', async (req, res) => {
+router.post('/tasks/:id/cancel', async (req, res) => {
   try {
     const success = await cancelTask(req.params.id);
     if (!success) {
@@ -80,9 +80,4 @@ app.post('/tasks/:id/cancel', async (req, res) => {
   }
 });
 
-const PORT = process.env.PORT || 3002;
-app.listen(PORT, () => {
-  console.log(`[API] Task Orchestrator API running on port ${PORT}`);
-});
-
-export default app;
+export default router;
