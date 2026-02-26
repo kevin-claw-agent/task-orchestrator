@@ -3,8 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Task Orchestrator Dashboard</title>
+    <title>Task Orchestrator Dashboard - Advanced</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vis-network@9.1.6/dist/vis-network.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vis-timeline@7.7.2/dist/vis-timeline-graph2d.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/vis-timeline@7.7.2/styles/vis-timeline-graph2d.min.css" rel="stylesheet">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -22,6 +25,21 @@
             align-items: center;
         }
         .header h1 { font-size: 1.5rem; color: #60a5fa; }
+        .nav-tabs {
+            display: flex;
+            gap: 0.5rem;
+        }
+        .nav-tab {
+            padding: 0.5rem 1rem;
+            background: #334155;
+            border: none;
+            color: #e2e8f0;
+            cursor: pointer;
+            border-radius: 0.25rem;
+            transition: all 0.2s;
+        }
+        .nav-tab:hover { background: #475569; }
+        .nav-tab.active { background: #3b82f6; }
         .status-badge {
             padding: 0.25rem 0.75rem;
             border-radius: 9999px;
@@ -29,12 +47,14 @@
             font-weight: 500;
         }
         .status-healthy { background: #10b981; color: #064e3b; }
-        .status-warning { background: #f59e0b; color: #78350f; }
-        .status-error { background: #ef4444; color: #7f1d1d; }
-        .container { max-width: 1400px; margin: 0 auto; padding: 2rem; }
+        .container { max-width: 1600px; margin: 0 auto; padding: 2rem; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        
+        /* Stats Grid */
         .stats-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
             gap: 1rem;
             margin-bottom: 2rem;
         }
@@ -45,14 +65,14 @@
             border: 1px solid #334155;
         }
         .stat-card h3 {
-            font-size: 0.875rem;
+            font-size: 0.75rem;
             color: #94a3b8;
             text-transform: uppercase;
             letter-spacing: 0.05em;
             margin-bottom: 0.5rem;
         }
         .stat-value {
-            font-size: 2rem;
+            font-size: 1.75rem;
             font-weight: 700;
             color: #f8fafc;
         }
@@ -60,6 +80,8 @@
         .stat-value.running { color: #3b82f6; }
         .stat-value.completed { color: #10b981; }
         .stat-value.failed { color: #ef4444; }
+        
+        /* Cards */
         .grid-2 {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
@@ -86,6 +108,60 @@
             position: relative;
             height: 250px;
         }
+        
+        /* Dependency Graph */
+        #dependencyGraph {
+            height: 600px;
+            background: #0f172a;
+            border-radius: 0.5rem;
+        }
+        .graph-controls {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        .control-btn {
+            padding: 0.5rem 1rem;
+            background: #334155;
+            border: 1px solid #475569;
+            color: #e2e8f0;
+            border-radius: 0.25rem;
+            cursor: pointer;
+            font-size: 0.875rem;
+        }
+        .control-btn:hover { background: #475569; }
+        
+        /* Timeline */
+        #executionTimeline {
+            height: 500px;
+            background: #0f172a;
+            border-radius: 0.5rem;
+        }
+        .vis-timeline {
+            border-color: #334155;
+            font-family: inherit;
+        }
+        .vis-time-axis .vis-text {
+            color: #94a3b8;
+        }
+        .vis-label {
+            color: #e2e8f0;
+        }
+        .vis-item {
+            border-color: #334155;
+        }
+        .vis-item.vis-selected {
+            border-color: #3b82f6;
+            background-color: rgba(59, 130, 246, 0.3);
+        }
+        .vis-item.vis-background.positive {
+            background-color: rgba(16, 185, 129, 0.1);
+        }
+        .vis-item.vis-background.negative {
+            background-color: rgba(239, 68, 68, 0.1);
+        }
+        
+        /* Tables */
         table {
             width: 100%;
             border-collapse: collapse;
@@ -103,7 +179,7 @@
             font-size: 0.75rem;
             letter-spacing: 0.05em;
         }
-        tr:hover { background: #252f47; }
+        tr:hover { background: #252f47; cursor: pointer; }
         .badge {
             display: inline-block;
             padding: 0.25rem 0.5rem;
@@ -115,43 +191,64 @@
         .badge-running { background: #1e3a8a; color: #60a5fa; }
         .badge-completed { background: #064e3b; color: #34d399; }
         .badge-failed { background: #7f1d1d; color: #f87171; }
-        .badge-cancelled { background: #374151; color: #9ca3af; }
-        .worker-status {
-            display: flex;
+        
+        /* Task Detail Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
             align-items: center;
-            gap: 0.5rem;
+            justify-content: center;
         }
-        .worker-indicator {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: #10b981;
-            animation: pulse 2s infinite;
-        }
-        @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.5; }
-        }
-        .worker-stale { background: #f59e0b; animation: none; }
-        .worker-offline { background: #ef4444; animation: none; }
-        .filters {
-            display: flex;
-            gap: 1rem;
-            margin-bottom: 1rem;
-            flex-wrap: wrap;
-        }
-        .filter-select {
-            background: #0f172a;
+        .modal-overlay.active { display: flex; }
+        .modal {
+            background: #1e293b;
+            border-radius: 0.5rem;
             border: 1px solid #334155;
-            color: #e2e8f0;
-            padding: 0.5rem 1rem;
-            border-radius: 0.25rem;
+            width: 90%;
+            max-width: 800px;
+            max-height: 90vh;
+            overflow: auto;
+        }
+        .modal-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid #334155;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .modal-body { padding: 1.5rem; }
+        .modal-close {
+            background: none;
+            border: none;
+            color: #94a3b8;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+        .modal-close:hover { color: #e2e8f0; }
+        
+        .detail-row {
+            display: flex;
+            padding: 0.75rem 0;
+            border-bottom: 1px solid #334155;
+        }
+        .detail-label {
+            width: 150px;
+            color: #94a3b8;
             font-size: 0.875rem;
         }
-        .refresh-info {
-            font-size: 0.75rem;
-            color: #64748b;
+        .detail-value {
+            flex: 1;
+            font-family: monospace;
+            font-size: 0.875rem;
+            word-break: break-all;
         }
+        
         .connection-status {
             display: flex;
             align-items: center;
@@ -164,14 +261,39 @@
             border-radius: 50%;
             background: #10b981;
         }
-        .connection-dot.disconnected {
-            background: #ef4444;
+        .connection-dot.disconnected { background: #ef4444; }
+        
+        .filters {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+        }
+        .filter-select, .filter-input {
+            background: #0f172a;
+            border: 1px solid #334155;
+            color: #e2e8f0;
+            padding: 0.5rem 1rem;
+            border-radius: 0.25rem;
+            font-size: 0.875rem;
+        }
+        .filter-input { width: 200px; }
+        
+        .refresh-info {
+            font-size: 0.75rem;
+            color: #64748b;
         }
     </style>
 </head>
 <body>
     <header class="header">
         <h1>⚡ Task Orchestrator Dashboard</h1>
+        <div class="nav-tabs">
+            <button class="nav-tab active" data-tab="overview">Overview</button>
+            <button class="nav-tab" data-tab="dependencies">Dependencies</button>
+            <button class="nav-tab" data-tab="timeline">Timeline</button>
+            <button class="nav-tab" data-tab="tasks">Tasks</button>
+        </div>
         <div style="display: flex; align-items: center; gap: 1rem;">
             <div class="connection-status">
                 <span class="connection-dot" id="connectionDot"></span>
@@ -182,139 +304,241 @@
     </header>
 
     <div class="container">
-        <!-- Stats Overview -->
-        <div class="stats-grid">
-            <div class="stat-card">
-                <h3>Pending Tasks</h3>
-                <div class="stat-value pending" id="pendingCount">0</div>
-            </div>
-            <div class="stat-card">
-                <h3>Running</h3>
-                <div class="stat-value running" id="runningCount">0</div>
-            </div>
-            <div class="stat-card">
-                <h3>Completed</h3>
-                <div class="stat-value completed" id="completedCount">0</div>
-            </div>
-            <div class="stat-card">
-                <h3>Failed</h3>
-                <div class="stat-value failed" id="failedCount">0</div>
-            </div>
-            <div class="stat-card">
-                <h3>Active Workers</h3>
-                <div class="stat-value" id="workerCount">0</div>
-            </div>
-            <div class="stat-card">
-                <h3>Success Rate</h3>
-                <div class="stat-value" id="successRate">-</div>
-            </div>
-        </div>
-
-        <!-- Charts -->
-        <div class="grid-2">
-            <div class="card">
-                <div class="card-header">
-                    <span class="card-title">Queue Depth Over Time</span>
+        <!-- Overview Tab -->
+        <div class="tab-content active" id="overviewTab">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3>Pending</h3>
+                    <div class="stat-value pending" id="pendingCount">0</div>
                 </div>
-                <div class="card-body">
-                    <div class="chart-container">
-                        <canvas id="queueChart"></canvas>
+                <div class="stat-card">
+                    <h3>Running</h3>
+                    <div class="stat-value running" id="runningCount">0</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Completed</h3>
+                    <div class="stat-value completed" id="completedCount">0</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Failed</h3>
+                    <div class="stat-value failed" id="failedCount">0</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Active Workers</h3>
+                    <div class="stat-value" id="workerCount">0</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Success Rate</h3>
+                    <div class="stat-value" id="successRate">-</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Avg Duration</h3>
+                    <div class="stat-value" id="avgDuration">-</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Throughput/min</h3>
+                    <div class="stat-value" id="throughput">-</div>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">Queue Depth Over Time</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="queueChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">Task Execution Rate</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="executionChart"></canvas>
+                        </div>
                     </div>
                 </div>
             </div>
+
             <div class="card">
                 <div class="card-header">
-                    <span class="card-title">Task Execution Rate</span>
+                    <span class="card-title">Worker Nodes</span>
+                    <span class="refresh-info" id="workerRefresh">Updated just now</span>
                 </div>
                 <div class="card-body">
-                    <div class="chart-container">
-                        <canvas id="executionChart"></canvas>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Worker ID</th>
+                                <th>Hostname</th>
+                                <th>Types</th>
+                                <th>Status</th>
+                                <th>Last Heartbeat</th>
+                            </tr>
+                        </thead>
+                        <tbody id="workersTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dependencies Tab -->
+        <div class="tab-content" id="dependenciesTab">
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Task Dependency Graph</span>
+                    <div class="graph-controls">
+                        <button class="control-btn" onclick="fitGraph()">Fit View</button>
+                        <button class="control-btn" onclick="resetGraph()">Reset</button>
+                        <select class="filter-select" id="graphFilter">
+                            <option value="all">All Tasks</option>
+                            <option value="pending">Pending</option>
+                            <option value="running">Running</option>
+                            <option value="completed">Completed</option>
+                            <option value="failed">Failed</option>
+                        </select>
                     </div>
                 </div>
-            </div>
-        </div>
-
-        <!-- Workers -->
-        <div class="card" style="margin-bottom: 2rem;">
-            <div class="card-header">
-                <span class="card-title">Worker Nodes</span>
-                <span class="refresh-info" id="workerRefresh">Updated just now</span>
-            </div>
-            <div class="card-body">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Worker ID</th>
-                            <th>Hostname</th>
-                            <th>Supported Types</th>
-                            <th>Status</th>
-                            <th>Last Heartbeat</th>
-                        </tr>
-                    </thead>
-                    <tbody id="workersTable"></tbody>
-                </table>
-            </div>
-        </div>
-
-        <!-- Tasks -->
-        <div class="card">
-            <div class="card-header">
-                <span class="card-title">Recent Tasks</span>
-                <div class="filters">
-                    <select class="filter-select" id="statusFilter">
-                        <option value="">All Status</option>
-                        <option value="pending">Pending</option>
-                        <option value="running">Running</option>
-                        <option value="completed">Completed</option>
-                        <option value="failed">Failed</option>
-                    </select>
-                    <select class="filter-select" id="typeFilter">
-                        <option value="">All Types</option>
-                    </select>
-                    <span class="refresh-info" id="tasksRefresh">Updated just now</span>
+                <div class="card-body">
+                    <div id="dependencyGraph"></div>
                 </div>
             </div>
-            <div class="card-body">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>Type</th>
-                            <th>Status</th>
-                            <th>Priority</th>
-                            <th>Created</th>
-                            <th>Updated</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tasksTable"></tbody>
-                </table>
+        </div>
+
+        <!-- Timeline Tab -->
+        <div class="tab-content" id="timelineTab">
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Execution Timeline</span>
+                    <div class="graph-controls">
+                        <button class="control-btn" onclick="fitTimeline()">Fit View</button>
+                        <button class="control-btn" onclick="focusNow()">Now</button>
+                        <select class="filter-select" id="timelineFilter">
+                            <option value="30">Last 30 min</option>
+                            <option value="60">Last 1 hour</option>
+                            <option value="240">Last 4 hours</option>
+                            <option value="720">Last 12 hours</option>
+                            <option value="1440">Last 24 hours</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div id="executionTimeline"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tasks Tab -->
+        <div class="tab-content" id="tasksTab">
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Recent Tasks</span>
+                    <div class="filters">
+                        <select class="filter-select" id="statusFilter">
+                            <option value="">All Status</option>
+                            <option value="pending">Pending</option>
+                            <option value="running">Running</option>
+                            <option value="completed">Completed</option>
+                            <option value="failed">Failed</option>
+                        </select>
+                        <select class="filter-select" id="typeFilter">
+                            <option value="">All Types</option>
+                        </select>
+                        <input type="text" class="filter-input" id="searchFilter" placeholder="Search task ID...">
+                    </div>
+                </div>
+                <div class="card-body">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Type</th>
+                                <th>Status</th>
+                                <th>Priority</th>
+                                <th>Created</th>
+                                <th>Duration</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tasksTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Task Detail Modal -->
+    <div class="modal-overlay" id="taskModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>Task Details</h2>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body" id="modalBody">
+                <!-- Dynamic content -->
             </div>
         </div>
     </div>
 
     <script>
-        // SSE Connection
+        // Global state
         let eventSource;
         let reconnectAttempts = 0;
-        const maxReconnectAttempts = 10;
-
-        // Chart instances
         let queueChart, executionChart;
-
-        // Data buffers
-        const maxDataPoints = 20;
+        let dependencyNetwork, timeline;
+        let allTasks = [];
+        let taskRuns = [];
+        
+        const maxDataPoints = 30;
         const queueData = { labels: [], pending: [], running: [] };
         const executionData = { labels: [], completed: [], failed: [] };
 
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            initCharts();
+            initDependencyGraph();
+            initTimeline();
+            connectSSE();
+            loadTasks();
+            setupTabNavigation();
+            setupFilters();
+        });
+
+        // Tab Navigation
+        function setupTabNavigation() {
+            document.querySelectorAll('.nav-tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+                    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+                    
+                    tab.classList.add('active');
+                    document.getElementById(tab.dataset.tab + 'Tab').classList.add('active');
+                    
+                    // Redraw visualizations when tab becomes active
+                    if (tab.dataset.tab === 'dependencies' && dependencyNetwork) {
+                        dependencyNetwork.fit();
+                    }
+                    if (tab.dataset.tab === 'timeline' && timeline) {
+                        timeline.redraw();
+                    }
+                });
+            });
+        }
+
+        // Charts
         function initCharts() {
-            const chartOptions = {
+            const options = {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: { legend: { labels: { color: '#94a3b8' } } },
                 scales: {
                     x: { ticks: { color: '#64748b' }, grid: { color: '#334155' } },
-                    y: { ticks: { color: '#64748b' }, grid: { color: '#334155' } }
-                }
+                    y: { ticks: { color: '#64748b' }, grid: { color: '#334155' }, beginAtZero: true }
+                },
+                animation: { duration: 0 }
             };
 
             queueChart = new Chart(document.getElementById('queueChart'), {
@@ -322,11 +546,11 @@
                 data: {
                     labels: queueData.labels,
                     datasets: [
-                        { label: 'Pending', data: queueData.pending, borderColor: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.1)', tension: 0.4 },
-                        { label: 'Running', data: queueData.running, borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.1)', tension: 0.4 }
+                        { label: 'Pending', data: queueData.pending, borderColor: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.1)', fill: true, tension: 0.4 },
+                        { label: 'Running', data: queueData.running, borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.1)', fill: true, tension: 0.4 }
                     ]
                 },
-                options: chartOptions
+                options: options
             });
 
             executionChart = new Chart(document.getElementById('executionChart'), {
@@ -338,40 +562,202 @@
                         { label: 'Failed', data: executionData.failed, backgroundColor: '#ef4444' }
                     ]
                 },
-                options: chartOptions
+                options: options
             });
         }
 
-        function updateCharts(stats) {
-            const now = new Date().toLocaleTimeString();
-
-            // Queue depth
-            queueData.labels.push(now);
-            queueData.pending.push(stats.pending || 0);
-            queueData.running.push(stats.running || 0);
-
-            if (queueData.labels.length > maxDataPoints) {
-                queueData.labels.shift();
-                queueData.pending.shift();
-                queueData.running.shift();
-            }
-
-            queueChart.update('none');
-
-            // Execution rate (keep last 10 minutes)
-            executionData.labels.push(now);
-            executionData.completed.push(stats.completedLastMinute || 0);
-            executionData.failed.push(stats.failedLastMinute || 0);
-
-            if (executionData.labels.length > maxDataPoints) {
-                executionData.labels.shift();
-                executionData.completed.shift();
-                executionData.failed.shift();
-            }
-
-            executionChart.update('none');
+        // Dependency Graph
+        function initDependencyGraph() {
+            const container = document.getElementById('dependencyGraph');
+            const data = { nodes: new vis.DataSet([]), edges: new vis.DataSet([]) };
+            
+            const options = {
+                nodes: {
+                    shape: 'box',
+                    margin: 10,
+                    font: { color: '#e2e8f0', size: 14 },
+                    borderWidth: 2,
+                    shadow: true
+                },
+                edges: {
+                    width: 2,
+                    color: { color: '#64748b', highlight: '#3b82f6' },
+                    arrows: { to: { enabled: true, scaleFactor: 1 } },
+                    smooth: { type: 'cubicBezier' }
+                },
+                physics: {
+                    forceAtlas2Based: {
+                        gravitationalConstant: -50,
+                        centralGravity: 0.01,
+                        springLength: 100,
+                        springConstant: 0.08
+                    },
+                    maxVelocity: 50,
+                    solver: 'forceAtlas2Based',
+                    timestep: 0.35,
+                    stabilization: { enabled: true, iterations: 100 }
+                },
+                interaction: { hover: true, tooltipDelay: 200 }
+            };
+            
+            dependencyNetwork = new vis.Network(container, data, options);
+            
+            dependencyNetwork.on('click', (params) => {
+                if (params.nodes.length > 0) {
+                    const taskId = params.nodes[0];
+                    showTaskDetail(taskId);
+                }
+            });
         }
 
+        function updateDependencyGraph(tasks) {
+            if (!dependencyNetwork) return;
+            
+            const filter = document.getElementById('graphFilter').value;
+            const filteredTasks = filter === 'all' ? tasks : tasks.filter(t => t.status === filter);
+            
+            const nodes = filteredTasks.map(t => ({
+                id: t.id,
+                label: `${t.type}\n${t.status}`,
+                color: getStatusColor(t.status),
+                title: `ID: ${t.id}\nType: ${t.type}\nStatus: ${t.status}\nPriority: ${t.priority}`
+            }));
+            
+            // Generate sample edges for demo (in real app, would use actual dependencies)
+            const edges = [];
+            for (let i = 1; i < filteredTasks.length; i++) {
+                if (Math.random() > 0.7) {
+                    edges.push({
+                        from: filteredTasks[i-1].id,
+                        to: filteredTasks[i].id
+                    });
+                }
+            }
+            
+            dependencyNetwork.setData({ nodes: new vis.DataSet(nodes), edges: new vis.DataSet(edges) });
+        }
+
+        function fitGraph() {
+            if (dependencyNetwork) dependencyNetwork.fit();
+        }
+
+        function resetGraph() {
+            if (dependencyNetwork) {
+                dependencyNetwork.setData({ nodes: new vis.DataSet([]), edges: new vis.DataSet([]) });
+                updateDependencyGraph(allTasks);
+            }
+        }
+
+        // Timeline
+        function initTimeline() {
+            const container = document.getElementById('executionTimeline');
+            const items = new vis.DataSet([]);
+            const groups = new vis.DataSet([
+                { id: 'pending', content: 'Pending', style: 'color: #fbbf24' },
+                { id: 'running', content: 'Running', style: 'color: #60a5fa' },
+                { id: 'completed', content: 'Completed', style: 'color: #34d399' },
+                { id: 'failed', content: 'Failed', style: 'color: #f87171' }
+            ]);
+            
+            const options = {
+                height: '100%',
+                stack: false,
+                showCurrentTime: true,
+                zoomMin: 1000 * 60, // 1 minute
+                zoomMax: 1000 * 60 * 60 * 24, // 1 day
+                start: new Date(Date.now() - 30 * 60 * 1000),
+                end: new Date(),
+                horizontalScroll: true,
+                verticalScroll: true
+            };
+            
+            timeline = new vis.Timeline(container, items, groups, options);
+            
+            timeline.on('select', (properties) => {
+                if (properties.items.length > 0) {
+                    showTaskDetail(properties.items[0]);
+                }
+            });
+        }
+
+        function updateTimeline(tasks) {
+            if (!timeline) return;
+            
+            const items = tasks.map(t => {
+                const created = new Date(t.created_at);
+                const updated = new Date(t.updated_at);
+                const duration = updated - created;
+                
+                return {
+                    id: t.id,
+                    group: t.status,
+                    content: t.type,
+                    start: created,
+                    end: t.status === 'running' ? new Date() : updated,
+                    type: t.status === 'pending' ? 'point' : 'range',
+                    style: `background-color: ${getStatusColor(t.status, true)}; border-color: ${getStatusColor(t.status)}`,
+                    title: `ID: ${t.id}<br>Type: ${t.type}<br>Duration: ${formatDuration(duration)}`
+                };
+            });
+            
+            timeline.setItems(new vis.DataSet(items));
+        }
+
+        function fitTimeline() {
+            if (timeline) timeline.fit();
+        }
+
+        function focusNow() {
+            if (timeline) {
+                const now = new Date();
+                timeline.setWindow(now - 30 * 60 * 1000, now + 5 * 60 * 1000);
+            }
+        }
+
+        // SSE Connection
+        function connectSSE() {
+            if (eventSource) eventSource.close();
+            
+            eventSource = new EventSource('/api/stream');
+            
+            eventSource.onopen = () => {
+                reconnectAttempts = 0;
+                document.getElementById('connectionDot').classList.remove('disconnected');
+                document.getElementById('connectionText').textContent = 'Connected';
+            };
+            
+            eventSource.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    if (data.type === 'stats') {
+                        updateStats(data.payload);
+                        updateCharts(data.payload);
+                    } else if (data.type === 'workers') {
+                        updateWorkers(data.payload);
+                    } else if (data.type === 'tasks') {
+                        allTasks = data.payload;
+                        updateTasksTable(data.payload);
+                        updateDependencyGraph(data.payload);
+                        updateTimeline(data.payload);
+                    }
+                } catch (e) {
+                    console.error('Failed to parse SSE data:', e);
+                }
+            };
+            
+            eventSource.onerror = () => {
+                document.getElementById('connectionDot').classList.add('disconnected');
+                document.getElementById('connectionText').textContent = 'Disconnected';
+                eventSource.close();
+                
+                if (reconnectAttempts < 10) {
+                    reconnectAttempts++;
+                    setTimeout(connectSSE, Math.min(1000 * reconnectAttempts, 30000));
+                }
+            };
+        }
+
+        // Updates
         function updateStats(stats) {
             document.getElementById('pendingCount').textContent = stats.pending || 0;
             document.getElementById('runningCount').textContent = stats.running || 0;
@@ -379,59 +765,160 @@
             document.getElementById('failedCount').textContent = stats.failed || 0;
             document.getElementById('workerCount').textContent = stats.activeWorkers || 0;
             
-            const successRate = stats.totalProcessed > 0 
-                ? ((stats.completed / stats.totalProcessed) * 100).toFixed(1) + '%'
-                : '-';
+            const total = (stats.completed || 0) + (stats.failed || 0);
+            const successRate = total > 0 ? ((stats.completed / total) * 100).toFixed(1) + '%' : '-';
             document.getElementById('successRate').textContent = successRate;
+            
+            const avgDuration = stats.avgDurationMs ? formatDuration(stats.avgDurationMs) : '-';
+            document.getElementById('avgDuration').textContent = avgDuration;
+            
+            const throughput = stats.completedLastMinute || '-';
+            document.getElementById('throughput').textContent = throughput;
+        }
+
+        function updateCharts(stats) {
+            const now = new Date().toLocaleTimeString();
+            
+            queueData.labels.push(now);
+            queueData.pending.push(stats.pending || 0);
+            queueData.running.push(stats.running || 0);
+            
+            executionData.labels.push(now);
+            executionData.completed.push(stats.completedLastMinute || 0);
+            executionData.failed.push(stats.failedLastMinute || 0);
+            
+            if (queueData.labels.length > maxDataPoints) {
+                queueData.labels.shift();
+                queueData.pending.shift();
+                queueData.running.shift();
+                executionData.labels.shift();
+                executionData.completed.shift();
+                executionData.failed.shift();
+            }
+            
+            queueChart.update('none');
+            executionChart.update('none');
         }
 
         function updateWorkers(workers) {
             const tbody = document.getElementById('workersTable');
-            tbody.innerHTML = workers.map(w => {
-                const statusClass = w.status === 'active' ? '' : (w.status === 'draining' ? 'worker-stale' : 'worker-offline');
-                const timeAgo = formatTimeAgo(new Date(w.last_heartbeat));
-                return `
-                    <tr>
-                        <td>${w.id}</td>
-                        <td>${w.hostname}</td>
-                        <td>${(w.types || []).join(', ')}</td>
-                        <td>
-                            <div class="worker-status">
-                                <span class="worker-indicator ${statusClass}"></span>
-                                ${w.status}
-                            </div>
-                        </td>
-                        <td>${timeAgo}</td>
-                    </tr>
-                `;
-            }).join('');
+            tbody.innerHTML = workers.map(w => `
+                <tr>
+                    <td title="${w.id}">${w.id.slice(-12)}</td>
+                    <td>${w.hostname}</td>
+                    <td>${(w.types || []).join(', ')}</td>
+                    <td><span class="badge badge-${w.status}">${w.status}</span></td>
+                    <td>${formatTimeAgo(new Date(w.last_heartbeat))}</td>
+                </tr>
+            `).join('');
             document.getElementById('workerRefresh').textContent = 'Updated ' + new Date().toLocaleTimeString();
         }
 
-        function updateTasks(tasks) {
+        function updateTasksTable(tasks) {
+            const statusFilter = document.getElementById('statusFilter').value;
+            const typeFilter = document.getElementById('typeFilter').value;
+            const searchFilter = document.getElementById('searchFilter').value.toLowerCase();
+            
+            let filtered = tasks;
+            if (statusFilter) filtered = filtered.filter(t => t.status === statusFilter);
+            if (typeFilter) filtered = filtered.filter(t => t.type === typeFilter);
+            if (searchFilter) filtered = filtered.filter(t => t.id.toLowerCase().includes(searchFilter));
+            
             const tbody = document.getElementById('tasksTable');
-            tbody.innerHTML = tasks.map(t => {
-                const statusClass = `badge-${t.status}`;
+            tbody.innerHTML = filtered.map(t => {
+                const created = new Date(t.created_at);
+                const updated = new Date(t.updated_at);
+                const duration = updated - created;
                 return `
-                    <tr>
+                    <tr onclick="showTaskDetail('${t.id}')">
                         <td title="${t.id}">${t.id.slice(0, 8)}...</td>
                         <td>${t.type}</td>
-                        <td><span class="badge ${statusClass}">${t.status}</span></td>
+                        <td><span class="badge badge-${t.status}">${t.status}</span></td>
                         <td>${t.priority}</td>
-                        <td>${formatTimeAgo(new Date(t.created_at))}</td>
-                        <td>${formatTimeAgo(new Date(t.updated_at))}</td>
+                        <td>${formatTimeAgo(created)}</td>
+                        <td>${t.status !== 'pending' ? formatDuration(duration) : '-'}</td>
                     </tr>
                 `;
             }).join('');
-            document.getElementById('tasksRefresh').textContent = 'Updated ' + new Date().toLocaleTimeString();
             
-            // Update type filter
+            // Update type filter options
             const types = [...new Set(tasks.map(t => t.type))];
-            const typeFilter = document.getElementById('typeFilter');
-            const currentValue = typeFilter.value;
-            typeFilter.innerHTML = '<option value="">All Types</option>' + 
+            const typeSelect = document.getElementById('typeFilter');
+            const currentValue = typeSelect.value;
+            typeSelect.innerHTML = '<option value="">All Types</option>' + 
                 types.map(t => `<option value="${t}">${t}</option>`).join('');
-            typeFilter.value = currentValue;
+            typeSelect.value = currentValue;
+        }
+
+        // Modal
+        async function showTaskDetail(taskId) {
+            const task = allTasks.find(t => t.id === taskId);
+            if (!task) return;
+            
+            const modalBody = document.getElementById('modalBody');
+            modalBody.innerHTML = `
+                <div class="detail-row">
+                    <div class="detail-label">ID</div>
+                    <div class="detail-value">${task.id}</div>
+                </div>
+                <div class="detail-row">
+                    <div class="detail-label">Type</div>
+                    <div class="detail-value">${task.type}</div>
+                </div>
+                <div class="detail-row">
+                    <div class="detail-label">Status</div>
+                    <div class="detail-value"><span class="badge badge-${task.status}">${task.status}</span></div>
+                </div>
+                <div class="detail-row">
+                    <div class="detail-label">Priority</div>
+                    <div class="detail-value">${task.priority}</div>
+                </div>
+                <div class="detail-row">
+                    <div class="detail-label">Max Retries</div>
+                    <div class="detail-value">${task.max_retries}</div>
+                </div>
+                <div class="detail-row">
+                    <div class="detail-label">Timeout</div>
+                    <div class="detail-value">${task.timeout_seconds}s</div>
+                </div>
+                <div class="detail-row">
+                    <div class="detail-label">Created</div>
+                    <div class="detail-value">${new Date(task.created_at).toLocaleString()}</div>
+                </div>
+                <div class="detail-row">
+                    <div class="detail-label">Updated</div>
+                    <div class="detail-value">${new Date(task.updated_at).toLocaleString()}</div>
+                </div>
+                <div class="detail-row">
+                    <div class="detail-label">Payload</div>
+                    <div class="detail-value"><pre>${JSON.stringify(task.payload, null, 2)}</pre></div>
+                </div>
+            `;
+            
+            document.getElementById('taskModal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('taskModal').classList.remove('active');
+        }
+
+        // Helpers
+        function getStatusColor(status, bg = false) {
+            const colors = {
+                pending: bg ? 'rgba(245, 158, 11, 0.3)' : '#f59e0b',
+                running: bg ? 'rgba(59, 130, 246, 0.3)' : '#3b82f6',
+                completed: bg ? 'rgba(16, 185, 129, 0.3)' : '#10b981',
+                failed: bg ? 'rgba(239, 68, 68, 0.3)' : '#ef4444',
+                cancelled: bg ? 'rgba(148, 163, 184, 0.3)' : '#64748b'
+            };
+            return colors[status] || '#64748b';
+        }
+
+        function formatDuration(ms) {
+            if (ms < 1000) return ms + 'ms';
+            if (ms < 60000) return (ms / 1000).toFixed(1) + 's';
+            if (ms < 3600000) return Math.floor(ms / 60000) + 'm ' + Math.floor((ms % 60000) / 1000) + 's';
+            return Math.floor(ms / 3600000) + 'h ' + Math.floor((ms % 3600000) / 60000) + 'm';
         }
 
         function formatTimeAgo(date) {
@@ -444,72 +931,30 @@
             return Math.floor(hours / 24) + 'd ago';
         }
 
-        function connectSSE() {
-            if (eventSource) eventSource.close();
-
-            eventSource = new EventSource('/api/stream');
-
-            eventSource.onopen = () => {
-                reconnectAttempts = 0;
-                document.getElementById('connectionDot').classList.remove('disconnected');
-                document.getElementById('connectionText').textContent = 'Connected';
-            };
-
-            eventSource.onmessage = (event) => {
-                try {
-                    const data = JSON.parse(event.data);
-                    if (data.type === 'stats') {
-                        updateStats(data.payload);
-                        updateCharts(data.payload);
-                    } else if (data.type === 'workers') {
-                        updateWorkers(data.payload);
-                    } else if (data.type === 'tasks') {
-                        updateTasks(data.payload);
-                    }
-                } catch (e) {
-                    console.error('Failed to parse SSE data:', e);
-                }
-            };
-
-            eventSource.onerror = () => {
-                document.getElementById('connectionDot').classList.add('disconnected');
-                document.getElementById('connectionText').textContent = 'Disconnected';
-                eventSource.close();
-                
-                if (reconnectAttempts < maxReconnectAttempts) {
-                    reconnectAttempts++;
-                    setTimeout(connectSSE, Math.min(1000 * reconnectAttempts, 30000));
-                }
-            };
+        function setupFilters() {
+            ['statusFilter', 'typeFilter', 'searchFilter', 'graphFilter'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.addEventListener('change', () => updateTasksTable(allTasks));
+            });
         }
 
-        // Filter handlers
-        document.getElementById('statusFilter').addEventListener('change', () => loadTasks());
-        document.getElementById('typeFilter').addEventListener('change', () => loadTasks());
-
         async function loadTasks() {
-            const status = document.getElementById('statusFilter').value;
-            const type = document.getElementById('typeFilter').value;
-            const params = new URLSearchParams();
-            if (status) params.append('status', status);
-            if (type) params.append('type', type);
-            
             try {
-                const res = await fetch(`/api/tasks?${params}`);
+                const res = await fetch('/api/tasks?limit=100');
                 const data = await res.json();
-                updateTasks(data.tasks || []);
+                allTasks = data.tasks || [];
+                updateTasksTable(allTasks);
+                updateDependencyGraph(allTasks);
+                updateTimeline(allTasks);
             } catch (e) {
                 console.error('Failed to load tasks:', e);
             }
         }
 
-        // Initialize
-        initCharts();
-        connectSSE();
-        loadTasks();
-
-        // Refresh tasks every 5 seconds as backup
-        setInterval(loadTasks, 5000);
+        // Close modal on outside click
+        document.getElementById('taskModal').addEventListener('click', (e) => {
+            if (e.target.id === 'taskModal') closeModal();
+        });
     </script>
 </body>
 </html>

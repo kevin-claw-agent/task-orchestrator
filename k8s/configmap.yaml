@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: task-orchestrator-config
+  namespace: task-orchestrator
+data:
+  DATABASE_URL: "postgresql://postgres:postgres@postgres:5432/task_orchestrator"
+  REDIS_URL: "redis://redis:6379"
+  PORT: "3002"
+  DASHBOARD_PORT: "3003"
+  WORKER_CONCURRENCY: "10"
+  TASK_API_URL: "http://api:3002"
+  WORKER_TYPES: "email.send,image.process"
