@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Task Orchestrator - Demo</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div id="app">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="logo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+          </svg>
+          <span>Task Orchestrator</span>
+        </div>
+      </div>
+      
+      <nav class="sidebar-nav">
+        <a href="#dashboard" class="nav-item active" data-tab="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+            <rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+          </svg>
+          <span>总览面板</span>
+        </a>
+        <a href="#tasks" class="nav-item" data-tab="tasks">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 11l3 3L22 4M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+          </svg>
+          <span>任务管理</span>
+          <span class="badge" id="pending-badge">0</span>
+        </a>
+        <a href="#workers" class="nav-item" data-tab="workers">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+            <line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>
+          </svg>
+          <span>Worker 监控</span>
+        </a>
+        <a href="#queues" class="nav-item" data-tab="queues">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+          <span>队列监控</span>
+        </a>
+        <a href="#demo" class="nav-item" data-tab="demo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="5 3 19 12 5 21 5 3"/>
+          </svg>
+          <span>实时演示</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="docs/index.html" class="nav-item" target="_blank">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 19.5A2.5 2.5 0 016.5 17H20M4 4v16l4-2 4 2 4-2 4 2V4a2 2 0 00-2-2H6a2 2 0 00-2 2z"/>
+          </svg>
+          <span>API 文档</span>
+        </a>
+        <div class="connection-status">
+          <span class="status-indicator" id="connection-status"></span>
+          <span id="connection-text">连接中...</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Dashboard Tab -->
+      <section id="dashboard" class="tab-content active">
+        <header class="page-header">
+          <h1>总览面板</h1>
+          <p class="subtitle">实时监控任务执行状态和系统健康状况</p>
+        </header>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-icon pending">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>
+              </svg>
+            </div>
+            <div class="stat-info">
+              <span class="stat-value" id="stat-pending">0</span>
+              <span class="stat-label">待处理任务</span>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon running">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M22 11.08V12a10 10 0 11-5.93-9.14"/>
+                <polyline points="22 4 12 14.01 9 11.01"/>
+              </svg>
+            </div>
+            <div class="stat-info">
+              <span class="stat-value" id="stat-running">0</span>
+              <span class="stat-label">运行中任务</span>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon completed">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M22 11.08V12a10 10 0 11-5.93-9.14"/>
+                <polyline points="22 4 12 14.01 9 11.01"/>
+              </svg>
+            </div>
+            <div class="stat-info">
+              <span class="stat-value" id="stat-completed">0</span>
+              <span class="stat-label">已完成任务</span>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon failed">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="15" y1="9" x2="9" y2="15"/>
+                <line x1="9" y1="9" x2="15" y2="15"/>
+              </svg>
+            </div>
+            <div class="stat-info">
+              <span class="stat-value" id="stat-failed">0</span>
+              <span class="stat-label">失败任务</span>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon workers">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+                <line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>
+              </svg>
+            </div>
+            <div class="stat-info">
+              <span class="stat-value" id="stat-workers">0</span>
+              <span class="stat-label">活跃 Worker</span>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon success-rate">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 20V10M18 20V4M6 20v-4"/>
+              </svg>
+            </div>
+            <div class="stat-info">
+              <span class="stat-value" id="stat-success-rate">0%</span>
+              <span class="stat-label">成功率</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <div class="panel">
+            <div class="panel-header">
+              <h3>队列深度趋势</h3>
+              <div class="panel-actions">
+                <button class="btn-icon" data-range="1h">1小时</button>
+                <button class="btn-icon active" data-range="24h">24小时</button>
+              </div>
+            </div>
+            <div class="panel-body">
+              <canvas id="queue-chart" height="200"></canvas>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h3>任务执行趋势</h3>
+              <span class="live-indicator">● 实时</span>
+            </div>
+            <div class="panel-body">
+              <canvas id="tasks-chart" height="200"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3>最近任务</h3>
+            <a href="#tasks" class="btn-link">查看全部 →</a>
+          </div>
+          <div class="panel-body">
+            <table class="data-table" id="recent-tasks-table">
+              <thead>
+                <tr>
+                  <th>任务 ID</th>
+                  <th>类型</th>
+                  <th>状态</th>
+                  <th>优先级</th>
+                  <th>创建时间</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tasks Tab -->
+      <section id="tasks" class="tab-content">
+        <header class="page-header">
+          <h1>任务管理</h1>
+          <div class="header-actions">
+            <button class="btn btn-primary" id="btn-create-task">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+              创建任务
+            </button>
+          </div>
+        </header>
+
+        <div class="filter-bar">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+            </svg>
+            <input type="text" id="task-search" placeholder="搜索任务 ID 或类型...">
+          </div>
+          <select class="select" id="filter-status">
+            <option value="">所有状态</option>
+            <option value="pending">待处理</option>
+            <option value="running">运行中</option>
+            <option value="completed">已完成</option>
+            <option value="failed">失败</option>
+            <option value="cancelled">已取消</option>
+          </select>
+          <select class="select" id="filter-type">
+            <option value="">所有类型</option>
+          </select>
+          <button class="btn btn-secondary" id="btn-refresh-tasks">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/>
+            </svg>
+            刷新
+          </button>
+        </div>
+
+        <div class="panel">
+          <div class="panel-body">
+            <table class="data-table" id="tasks-table">
+              <thead>
+                <tr>
+                  <th>任务 ID</th>
+                  <th>类型</th>
+                  <th>状态</th>
+                  <th>优先级</th>
+                  <th>重试次数</th>
+                  <th>创建时间</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="panel-footer">
+            <div class="pagination">
+              <button class="btn-icon" id="btn-prev" disabled>← 上一页</button>
+              <span class="page-info">第 <span id="page-current">1</span> 页</span>
+              <button class="btn-icon" id="btn-next">下一页 →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Workers Tab -->
+      <section id="workers" class="tab-content">
+        <header class="page-header">
+          <h1>Worker 监控</h1>
+          <p class="subtitle">实时监控 Worker 节点状态和负载情况</p>
+        </header>
+
+        <div class="workers-grid" id="workers-grid">
+          <!-- Worker cards will be dynamically inserted here -->
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Worker 列表</h3>
+          </div>
+          <div class="panel-body">
+            <table class="data-table" id="workers-table">
+              <thead>
+                <tr>
+                  <th>Worker ID</th>
+                  <th>名称</th>
+                  <th>运行时</th>
+                  <th>并发数</th>
+                  <th>状态</th>
+                  <th>最后心跳</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Queues Tab -->
+      <section id="queues" class="tab-content">
+        <header class="page-header">
+          <h1>队列监控</h1>
+          <p class="subtitle">队列深度、延迟分布和失败任务分析</p>
+        </header>
+
+        <div class="dashboard-grid">
+          <div class="panel">
+            <div class="panel-header">
+              <h3>队列深度实时图表</h3>
+            </div>
+            <div class="panel-body">
+              <canvas id="queue-depth-chart" height="250"></canvas>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h3>任务成功率统计</h3>
+            </div>
+            <div class="panel-body">
+              <canvas id="success-rate-chart" height="250"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3>延迟分布直方图</h3>
+          </div>
+          <div class="panel-body">
+            <canvas id="latency-chart" height="200"></canvas>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3>失败任务列表</h3>
+            <button class="btn btn-danger btn-sm" id="btn-retry-all">全部重试</button>
+          </div>
+          <div class="panel-body">
+            <table class="data-table" id="failed-tasks-table">
+              <thead>
+                <tr>
+                  <th>任务 ID</th>
+                  <th>类型</th>
+                  <th>失败原因</th>
+                  <th>失败时间</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Demo Tab -->
+      <section id="demo" class="tab-content">
+        <header class="page-header">
+          <h1>实时演示</h1>
+          <p class="subtitle">一键运行演示任务，实时观察执行过程</p>
+        </header>
+
+        <div class="demo-section">
+          <div class="demo-presets">
+            <h3>选择演示场景</h3>
+            <div class="preset-grid">
+              <button class="preset-card" data-preset="simple">
+                <div class="preset-icon">⚡</div>
+                <h4>简单任务</h4>
+                <p>创建单个任务并观察执行流程</p>
+              </button>
+              <button class="preset-card" data-preset="batch">
+                <div class="preset-icon">📦</div>
+                <h4>批量任务</h4>
+                <p>同时创建 10 个任务测试并发处理</p>
+              </button>
+              <button class="preset-card" data-preset="priority">
+                <div class="preset-icon">🎯</div>
+                <h4>优先级测试</h4>
+                <p>不同优先级任务的执行顺序</p>
+              </button>
+              <button class="preset-card" data-preset="retry">
+                <div class="preset-icon">🔄</div>
+                <h4>重试机制</h4>
+                <p>模拟失败任务的重试过程</p>
+              </button>
+            </div>
+          </div>
+
+          <div class="demo-console">
+            <div class="console-header">
+              <h3>执行日志</h3>
+              <div class="console-actions">
+                <button class="btn btn-sm" id="btn-clear-logs">清空</button>
+                <button class="btn btn-primary btn-sm" id="btn-run-demo" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polygon points="5 3 19 12 5 21 5 3"/>
+                  </svg>
+                  运行演示
+                </button>
+              </div>
+            </div>
+            <div class="console-body" id="demo-logs">
+              <div class="log-entry info">
+                <span class="log-time">[系统]</span>
+                <span class="log-message">请选择一个演示场景并点击"运行演示"</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3>实时进度</h3>
+          </div>
+          <div class="panel-body">
+            <div class="progress-stats" id="demo-progress-stats">
+              <div class="progress-stat">
+                <span class="progress-value" id="demo-total">0</span>
+                <span class="progress-label">总任务</span>
+              </div>
+              <div class="progress-stat">
+                <span class="progress-value" id="demo-completed">0</span>
+                <span class="progress-label">已完成</span>
+              </div>
+              <div class="progress-stat">
+                <span class="progress-value" id="demo-failed">0</span>
+                <span class="progress-label">失败</span>
+              </div>
+            </div>
+            <div class="progress-bar">
+              <div class="progress-fill" id="demo-progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Task Detail Modal -->
+    <div class="modal" id="task-detail-modal">
+      <div class="modal-overlay"></div>
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>任务详情</h3>
+          <button class="btn-icon modal-close">&times;</button>
+        </div>
+        <div class="modal-body" id="task-detail-content">
+          <!-- Dynamic content -->
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary modal-close">关闭</button>
+          <button class="btn btn-danger" id="btn-cancel-task" style="display: none;">取消任务</button>
+          <button class="btn btn-primary" id="btn-retry-task" style="display: none;">重试任务</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Create Task Modal -->
+    <div class="modal" id="create-task-modal">
+      <div class="modal-overlay"></div>
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>创建新任务</h3>
+          <button class="btn-icon modal-close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <form id="create-task-form">
+            <div class="form-group">
+              <label>任务类型 <span class="required">*</span></label>
+              <select class="select" name="type" required>
+                <option value="">选择类型...</option>
+                <option value="email.send">email.send - 发送邮件</option>
+                <option value="image.process">image.process - 图片处理</option>
+                <option value="data.sync">data.sync - 数据同步</option>
+                <option value="webhook.call">webhook.call - Webhook 调用</option>
+                <option value="report.generate">report.generate - 生成报告</option>
+                <option value="custom">custom - 自定义</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Payload (JSON) <span class="required">*</span></label>
+              <textarea class="textarea code" name="payload" rows="6" placeholder="{ &quot;key&quot;: &quot;value&quot; }" required>{
+  "message": "Hello World"
+}</textarea>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>优先级 (1-10)</label>
+                <input type="number" class="input" name="priority" min="1" max="10" value="5">
+              </div>
+              <div class="form-group">
+                <label>最大重试次数</label>
+                <input type="number" class="input" name="maxRetries" min="0" max="10" value="3">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>计划执行时间 (可选)</label>
+              <input type="datetime-local" class="input" name="scheduledAt">
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary modal-close">取消</button>
+          <button class="btn btn-primary" id="btn-submit-task">创建任务</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

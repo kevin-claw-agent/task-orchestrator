@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>API 文档 - Task Orchestrator</title>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-primary: #0f172a;
+      --bg-secondary: #1e293b;
+      --bg-tertiary: #334155;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --border-color: #334155;
+      --accent-primary: #3b82f6;
+      --accent-success: #10b981;
+      --accent-warning: #f59e0b;
+      --accent-danger: #ef4444;
+    }
+    
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.6;
+    }
+    
+    .docs-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 40px 20px;
+    }
+    
+    .docs-header {
+      text-align: center;
+      margin-bottom: 48px;
+      padding-bottom: 32px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    
+    .docs-header h1 {
+      font-size: 2.5rem;
+      margin-bottom: 12px;
+      background: linear-gradient(90deg, var(--accent-primary), #8b5cf6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    
+    .docs-header p {
+      color: var(--text-secondary);
+      font-size: 1.1rem;
+    }
+    
+    .api-config {
+      background-color: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 40px;
+    }
+    
+    .api-config h3 {
+      font-size: 1rem;
+      margin-bottom: 16px;
+      color: var(--text-primary);
+    }
+    
+    .config-row {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    
+    .config-row input {
+      flex: 1;
+      min-width: 200px;
+      padding: 10px 12px;
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-size: 0.9rem;
+    }
+    
+    .config-row input:focus {
+      outline: none;
+      border-color: var(--accent-primary);
+    }
+    
+    .btn {
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+    }
+    
+    .btn-primary {
+      background-color: var(--accent-primary);
+      color: white;
+    }
+    
+    .btn-primary:hover {
+      background-color: #2563eb;
+    }
+    
+    .endpoint {
+      background-color: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      margin-bottom: 24px;
+      overflow: hidden;
+    }
+    
+    .endpoint-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 20px;
+      background-color: rgba(255,255,255,0.02);
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+    
+    .endpoint-header:hover {
+      background-color: rgba(255,255,255,0.05);
+    }
+    
+    .method {
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    
+    .method.get { background-color: rgba(59, 130, 246, 0.2); color: #60a5fa; }
+    .method.post { background-color: rgba(16, 185, 129, 0.2); color: #34d399; }
+    .method.put { background-color: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+    .method.delete { background-color: rgba(239, 68, 68, 0.2); color: #f87171; }
+    
+    .path {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.95rem;
+      color: var(--text-primary);
+    }
+    
+    .description {
+      margin-left: auto;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+    
+    .endpoint-body {
+      display: none;
+      padding: 20px;
+      border-top: 1px solid var(--border-color);
+    }
+    
+    .endpoint-body.active {
+      display: block;
+    }
+    
+    .section-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: var(--text-primary);
+    }
+    
+    .code-block {
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 16px;
+      overflow-x: auto;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      margin-bottom: 20px;
+    }
+    
+    .code-block pre {
+      margin: 0;
+      color: var(--text-primary);
+    }
+    
+    .key { color: #7dd3fc; }
+    .string { color: #86efac; }
+    .number { color: #fca5a5; }
+    .boolean { color: #f0abfc; }
+    
+    .param-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 20px;
+    }
+    
+    .param-table th,
+    .param-table td {
+      padding: 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-color);
+    }
+    
+    .param-table th {
+      font-weight: 600;
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      text-transform: uppercase;
+    }
+    
+    .required {
+      color: var(--accent-danger);
+      font-size: 0.75rem;
+    }
+    
+    .param-type {
+      color: var(--accent-warning);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+    }
+    
+    .try-it {
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 20px;
+    }
+    
+    .try-it h4 {
+      font-size: 0.95rem;
+      margin-bottom: 16px;
+    }
+    
+    .form-group {
+      margin-bottom: 16px;
+    }
+    
+    .form-group label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+    
+    .form-group input,
+    .form-group textarea,
+    .form-group select {
+      width: 100%;
+      padding: 10px 12px;
+      background-color: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      color: var(--text-primary);
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+    
+    .form-group textarea {
+      min-height: 120px;
+      font-family: 'JetBrains Mono', monospace;
+      resize: vertical;
+    }
+    
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+    }
+    
+    .response-area {
+      margin-top: 20px;
+      padding: 16px;
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      min-height: 100px;
+    }
+    
+    .response-area h5 {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      margin-bottom: 12px;
+    }
+    
+    .response-area pre {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      color: var(--text-primary);
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    
+    .response-success {
+      border-color: var(--accent-success);
+    }
+    
+    .response-error {
+      border-color: var(--accent-danger);
+    }
+    
+    .status-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      margin-left: 8px;
+    }
+    
+    .status-success {
+      background-color: rgba(16, 185, 129, 0.2);
+      color: #34d399;
+    }
+    
+    .status-error {
+      background-color: rgba(239, 68, 68, 0.2);
+      color: #f87171;
+    }
+    
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      margin-bottom: 24px;
+      font-size: 0.9rem;
+    }
+    
+    .back-link:hover {
+      color: var(--text-primary);
+    }
+    
+    .api-section {
+      margin-bottom: 48px;
+    }
+    
+    .api-section h2 {
+      font-size: 1.5rem;
+      margin-bottom: 24px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    
+    @media (max-width: 768px) {
+      .endpoint-header {
+        flex-wrap: wrap;
+      }
+      
+      .description {
+        width: 100%;
+        margin-left: 0;
+        margin-top: 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="docs-container">
+    <a href="../index.html" class="back-link">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M19 12H5M12 19l-7-7 7-7"/>
+      </svg>
+      返回演示
+    </a>
+
+    <header class="docs-header">
+      <h1>Task Orchestrator API</h1>
+      <p>RESTful API 参考文档与交互式测试工具</p>
+    </header>
+
+    <div class="api-config">
+      <h3>🔧 API 配置</h3>
+      <div class="config-row">
+        <input type="text" id="api-base-url" placeholder="API Base URL" value="http://localhost:3002">
+        <button class="btn btn-primary" onclick="testConnection()">测试连接</button>
+      </div>
+    </div>
+
+    <!-- Task API -->
+    <section class="api-section">
+      <h2>📋 任务 API</h2>
+
+      <!-- Create Task -->
+      <div class="endpoint">
+        <div class="endpoint-header" onclick="toggleEndpoint(this)">
+          <span class="method post">POST</span>
+          <span class="path">/tasks</span>
+          <span class="description">创建新任务</span>
+        </div>
+        <div class="endpoint-body">
+          <h4 class="section-title">请求参数</h4>
+          <table class="param-table">
+            <thead>
+              <tr><th>参数</th><th>类型</th><th>必需</th><th>描述</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>type</td><td class="param-type">string</td><td><span class="required">是</span></td><td>任务类型</td></tr>
+              <tr><td>payload</td><td class="param-type">object</td><td><span class="required">是</span></td><td>任务数据</td></tr>
+              <tr><td>priority</td><td class="param-type">number</td><td>否</td><td>优先级 (1-10, 默认: 5)</td></tr>
+              <tr><td>maxRetries</td><td class="param-type">number</td><td>否</td><td>最大重试次数 (默认: 3)</td></tr>
+              <tr><td>timeoutSeconds</td><td class="param-type">number</td><td>否</td><td>超时时间秒数 (默认: 300)</td></tr>
+              <tr><td>idempotencyKey</td><td class="param-type">string</td><td>否</td><td>幂等键 (24h 内重复请求返回相同任务)</td></tr>
+              <tr><td>scheduledAt</td><td class="param-type">string</td><td>否</td><td>计划执行时间 (ISO 8601)</td></tr>
+            </tbody>
+          </table>
+
+          <h4 class="section-title">请求示例</h4>
+          <div class="code-block">
+            <pre>{
+  "type": "email.send",
+  "payload": {
+    "to": "user@example.com",
+    "subject": "Welcome",
+    "body": "Hello!"
+  },
+  "priority": 5,
+  "maxRetries": 3
+}</pre>
+          </div>
+
+          <h4 class="section-title">响应示例</h4>
+          <div class="code-block">
+            <pre>{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "type": "email.send",
+  "payload": { ... },
+  "status": "pending",
+  "priority": 5,
+  "maxRetries": 3,
+  "createdAt": "2024-01-15T10:30:00.000Z"
+}</pre>
+          </div>
+
+          <div class="try-it">
+            <h4>🧪 在线测试</h4>
+            <div class="form-group">
+              <label>任务类型</label>
+              <select id="create-type">
+                <option value="email.send">email.send</option>
+                <option value="image.process">image.process</option>
+                <option value="data.sync">data.sync</option>
+                <option value="webhook.call">webhook.call</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Payload (JSON)</label>
+              <textarea id="create-payload">{
+  "to": "user@example.com",
+  "subject": "Hello",
+  "body": "Test message"
+}</textarea>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>优先级 (1-10)</label>
+                <input type="number" id="create-priority" value="5" min="1" max="10">
+              </div>
+              <div class="form-group">
+                <label>最大重试次数</label>
+                <input type="number" id="create-retries" value="3" min="0" max="10">
+              </div>
+            </div>
+            <button class="btn btn-primary" onclick="tryCreateTask()">发送请求</button>
+            <div class="response-area" id="create-response" style="display: none;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Get Task -->
+      <div class="endpoint">
+        <div class="endpoint-header" onclick="toggleEndpoint(this)">
+          <span class="method get">GET</span>
+          <span class="path">/tasks/:id</span>
+          <span class="description">获取任务详情</span>
+        </div>
+        <div class="endpoint-body">
+          <h4 class="section-title">路径参数</h4>
+          <table class="param-table">
+            <thead>
+              <tr><th>参数</th><th>类型</th><th>必需</th><th>描述</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>id</td><td class="param-type">string</td><td><span class="required">是</span></td><td>任务 ID</td></tr>
+            </tbody>
+          </table>
+
+          <div class="try-it">
+            <h4>🧪 在线测试</h4>
+            <div class="form-group">
+              <label>任务 ID</label>
+              <input type="text" id="get-task-id" placeholder="输入任务 ID">
+            </div>
+            <button class="btn btn-primary" onclick="tryGetTask()">发送请求</button>
+            <div class="response-area" id="get-task-response" style="display: none;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- List Tasks -->
+      <div class="endpoint">
+        <div class="endpoint-header" onclick="toggleEndpoint(this)">
+          <span class="method get">GET</span>
+          <span class="path">/tasks</span>
+          <span class="description">列出任务</span>
+        </div>
+        <div class="endpoint-body">
+          <h4 class="section-title">查询参数</h4>
+          <table class="param-table">
+            <thead>
+              <tr><th>参数</th><th>类型</th><th>描述</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>status</td><td class="param-type">string</td><td>按状态筛选 (pending|running|completed|failed|cancelled)</td></tr>
+              <tr><td>type</td><td class="param-type">string</td><td>按类型筛选</td></tr>
+              <tr><td>limit</td><td class="param-type">number</td><td>返回数量限制 (默认: 10)</td></tr>
+              <tr><td>offset</td><td class="param-type">number</td><td>分页偏移量</td></tr>
+            </tbody>
+          </table>
+
+          <div class="try-it">
+            <h4>🧪 在线测试</h4>
+            <div class="form-row">
+              <div class="form-group">
+                <label>状态</label>
+                <select id="list-status">
+                  <option value="">全部</option>
+                  <option value="pending">待处理</option>
+                  <option value="running">运行中</option>
+                  <option value="completed">已完成</option>
+                  <option value="failed">失败</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>限制</label>
+                <input type="number" id="list-limit" value="10">
+              </div>
+            </div>
+            <button class="btn btn-primary" onclick="tryListTasks()">发送请求</button>
+            <div class="response-area" id="list-tasks-response" style="display: none;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cancel Task -->
+      <div class="endpoint">
+        <div class="endpoint-header" onclick="toggleEndpoint(this)">
+          <span class="method post">POST</span>
+          <span class="path">/tasks/:id/cancel</span>
+          <span class="description">取消任务</span>
+        </div>
+        <div class="endpoint-body">
+          <p style="margin-bottom: 16px; color: var(--text-secondary);">只能取消状态为 pending 的任务。运行中的任务无法通过此接口取消。</p>
+
+          <div class="try-it">
+            <h4>🧪 在线测试</h4>
+            <div class="form-group">
+              <label>任务 ID</label>
+              <input type="text" id="cancel-task-id" placeholder="输入任务 ID">
+            </div>
+            <button class="btn btn-primary" onclick="tryCancelTask()">发送请求</button>
+            <div class="response-area" id="cancel-task-response" style="display: none;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Admin API -->
+    <section class="api-section">
+      <h2>🔧 Admin API</h2>
+
+      <div class="endpoint">
+        <div class="endpoint-header" onclick="toggleEndpoint(this)">
+          <span class="method get">GET</span>
+          <span class="path">/admin/stats</span>
+          <span class="description">获取系统统计信息</span>
+        </div>
+        <div class="endpoint-body">
+          <div class="code-block">
+            <pre>{
+  "pending": 5,
+  "running": 2,
+  "completed": 150,
+  "failed": 3,
+  "activeWorkers": 3,
+  "totalProcessed": 153,
+  "successRate": 0.98
+}</pre>
+          </div>
+
+          <div class="try-it">
+            <button class="btn btn-primary" onclick="tryGetStats()">发送请求</button>
+            <div class="response-area" id="stats-response" style="display: none;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="endpoint">
+        <div class="endpoint-header" onclick="toggleEndpoint(this)">
+          <span class="method get">GET</span>
+          <span class="path">/admin/workers</span>
+          <span class="description">获取 Worker 列表</span>
+        </div>
+        <div class="endpoint-body">
+          <div class="try-it">
+            <button class="btn btn-primary" onclick="tryGetWorkers()">发送请求</button>
+            <div class="response-area" id="workers-response" style="display: none;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="endpoint">
+        <div class="endpoint-header" onclick="toggleEndpoint(this)">
+          <span class="method get">GET</span>
+          <span class="path">/admin/dlq</span>
+          <span class="description">获取死信队列</span>
+        </div>
+        <div class="endpoint-body">
+          <p style="margin-bottom: 16px; color: var(--text-secondary);">死信队列 (DLQ) 包含超过最大重试次数仍失败的任务。</p>
+          <div class="try-it">
+            <button class="btn btn-primary" onclick="tryGetDLQ()">发送请求</button>
+            <div class="response-area" id="dlq-response" style="display: none;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Health Check -->
+    <section class="api-section">
+      <h2>❤️ 健康检查</h2>
+
+      <div class="endpoint">
+        <div class="endpoint-header" onclick="toggleEndpoint(this)">
+          <span class="method get">GET</span>
+          <span class="path">/health</span>
+          <span class="description">服务健康检查</span>
+        </div>
+        <div class="endpoint-body">
+          <div class="try-it">
+            <button class="btn btn-primary" onclick="tryHealthCheck()">发送请求</button>
+            <div class="response-area" id="health-response" style="display: none;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    function getBaseUrl() {
+      return document.getElementById('api-base-url').value || 'http://localhost:3002';
+    }
+
+    function toggleEndpoint(header) {
+      const body = header.nextElementSibling;
+      body.classList.toggle('active');
+    }
+
+    function showResponse(elementId, data, success = true) {
+      const el = document.getElementById(elementId);
+      el.style.display = 'block';
+      el.className = 'response-area ' + (success ? 'response-success' : 'response-error');
+      el.innerHTML = `
+        <h5>响应结果 <span class="status-badge ${success ? 'status-success' : 'status-error'}">${success ? '成功' : '失败'}</span></h5>
+        <pre>${typeof data === 'string' ? data : JSON.stringify(data, null, 2)}</pre>
+      `;
+    }
+
+    async function testConnection() {
+      try {
+        const response = await fetch(`${getBaseUrl()}/health`);
+        const data = await response.json();
+        alert(`✅ 连接成功! 服务状态: ${data.status}`);
+      } catch (err) {
+        alert(`❌ 连接失败: ${err.message}`);
+      }
+    }
+
+    async function tryCreateTask() {
+      try {
+        const payload = JSON.parse(document.getElementById('create-payload').value);
+        const body = {
+          type: document.getElementById('create-type').value,
+          payload,
+          priority: parseInt(document.getElementById('create-priority').value),
+          maxRetries: parseInt(document.getElementById('create-retries').value)
+        };
+
+        const response = await fetch(`${getBaseUrl()}/tasks`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+
+        const data = await response.json();
+        showResponse('create-response', data, response.ok);
+      } catch (err) {
+        showResponse('create-response', err.message, false);
+      }
+    }
+
+    async function tryGetTask() {
+      const id = document.getElementById('get-task-id').value;
+      if (!id) {
+        showResponse('get-task-response', '请输入任务 ID', false);
+        return;
+      }
+
+      try {
+        const response = await fetch(`${getBaseUrl()}/tasks/${id}`);
+        const data = await response.json();
+        showResponse('get-task-response', data, response.ok);
+      } catch (err) {
+        showResponse('get-task-response', err.message, false);
+      }
+    }
+
+    async function tryListTasks() {
+      const status = document.getElementById('list-status').value;
+      const limit = document.getElementById('list-limit').value;
+      
+      const params = new URLSearchParams();
+      if (status) params.append('status', status);
+      if (limit) params.append('limit', limit);
+
+      try {
+        const response = await fetch(`${getBaseUrl()}/tasks?${params}`);
+        const data = await response.json();
+        showResponse('list-tasks-response', data, response.ok);
+      } catch (err) {
+        showResponse('list-tasks-response', err.message, false);
+      }
+    }
+
+    async function tryCancelTask() {
+      const id = document.getElementById('cancel-task-id').value;
+      if (!id) {
+        showResponse('cancel-task-response', '请输入任务 ID', false);
+        return;
+      }
+
+      try {
+        const response = await fetch(`${getBaseUrl()}/tasks/${id}/cancel`, {
+          method: 'POST'
+        });
+        const data = await response.json();
+        showResponse('cancel-task-response', data, response.ok);
+      } catch (err) {
+        showResponse('cancel-task-response', err.message, false);
+      }
+    }
+
+    async function tryGetStats() {
+      try {
+        // Try dashboard API first
+        let response = await fetch('http://localhost:3003/api/stats');
+        if (!response.ok) {
+          response = await fetch(`${getBaseUrl()}/admin/stats`);
+        }
+        const data = await response.json();
+        showResponse('stats-response', data, response.ok);
+      } catch (err) {
+        showResponse('stats-response', err.message, false);
+      }
+    }
+
+    async function tryGetWorkers() {
+      try {
+        let response = await fetch('http://localhost:3003/api/workers');
+        if (!response.ok) {
+          response = await fetch(`${getBaseUrl()}/admin/workers`);
+        }
+        const data = await response.json();
+        showResponse('workers-response', data, response.ok);
+      } catch (err) {
+        showResponse('workers-response', err.message, false);
+      }
+    }
+
+    async function tryGetDLQ() {
+      try {
+        const response = await fetch(`${getBaseUrl()}/admin/dlq`);
+        const data = await response.json();
+        showResponse('dlq-response', data, response.ok);
+      } catch (err) {
+        showResponse('dlq-response', err.message, false);
+      }
+    }
+
+    async function tryHealthCheck() {
+      try {
+        const response = await fetch(`${getBaseUrl()}/health`);
+        const data = await response.json();
+        showResponse('health-response', data, response.ok);
+      } catch (err) {
+        showResponse('health-response', err.message, false);
+      }
+    }
+  </script>
+</body>
+</html>
