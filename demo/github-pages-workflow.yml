@@ -1,0 +1,58 @@
+# GitHub Pages Deployment Workflow
+# 
+# To enable automatic deployment:
+# 1. Go to GitHub Repository → Settings → Pages
+# 2. Set Source to "GitHub Actions"
+# 3. Create this file at .github/workflows/pages.yml in your repository
+
+name: Deploy Demo to GitHub Pages
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'demo/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v4
+
+      - name: Build Demo Site
+        run: |
+          mkdir -p _site
+          cp -r demo/* _site/
+          # Update API URLs for production if needed
+          # find _site -name "*.js" -o -name "*.html" | xargs sed -i 's|http://localhost:3002|https://your-api-url|g'
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '_site'
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
