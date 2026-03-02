@@ -1,0 +1,259 @@
+name: Deploy to Kubernetes
+
+on:
+  push:
+    branches: [ master, main ]
+    paths:
+      - 'k8s/**'
+      - '.github/workflows/deploy-k8s.yml'
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to deploy'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
+      version:
+        description: 'Version to deploy (tag)'
+        required: false
+        type: string
+      dry_run:
+        description: 'Dry run (validate only)'
+        required: false
+        default: false
+        type: boolean
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  # Determine deployment parameters
+  prepare:
+    name: Prepare Deployment
+    runs-on: ubuntu-latest
+    outputs:
+      environment: ${{ steps.vars.outputs.environment }}
+      version: ${{ steps.vars.outputs.version }}
+      namespace: ${{ steps.vars.outputs.namespace }}
+    
+    steps:
+    - name: Determine environment and version
+      id: vars
+      run: |
+        # Determine environment
+        if [[ "${{ github.event_name }}" == "release" ]]; then
+          ENVIRONMENT="production"
+        elif [[ -n "${{ inputs.environment }}" ]]; then
+          ENVIRONMENT="${{ inputs.environment }}"
+        elif [[ "${{ github.ref }}" == "refs/heads/master" || "${{ github.ref }}" == "refs/heads/main" ]]; then
+          ENVIRONMENT="staging"
+        else
+          ENVIRONMENT="staging"
+        fi
+        
+        # Determine version
+        if [[ -n "${{ inputs.version }}" ]]; then
+          VERSION="${{ inputs.version }}"
+        elif [[ "${{ github.event_name }}" == "release" ]]; then
+          VERSION="${{ github.event.release.tag_name }}"
+        else
+          VERSION="latest"
+        fi
+        
+        # Determine namespace
+        if [[ "$ENVIRONMENT" == "production" ]]; then
+          NAMESPACE="task-orchestrator"
+        else
+          NAMESPACE="task-orchestrator-$ENVIRONMENT"
+        fi
+        
+        echo "environment=$ENVIRONMENT" >> $GITHUB_OUTPUT
+        echo "version=$VERSION" >> $GITHUB_OUTPUT
+        echo "namespace=$NAMESPACE" >> $GITHUB_OUTPUT
+        
+        echo "Deploying version $VERSION to $ENVIRONMENT environment (namespace: $NAMESPACE)"
+
+  # Validate Kubernetes manifests
+  validate:
+    name: Validate K8s Manifests
+    runs-on: ubuntu-latest
+    needs: prepare
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Setup kubectl
+      uses: azure/setup-kubectl@v3
+      with:
+        version: 'v1.28.0'
+        
+    - name: Validate manifests
+      run: |
+        # Validate YAML syntax
+        for file in k8s/*.yaml; do
+          echo "Validating $file"
+          kubectl apply --dry-run=client -f "$file" || exit 1
+        done
+        
+    - name: Run kubeval
+      uses: instrumenta/kubeval-action@master
+      with:
+        files: k8s/
+        strict: true
+
+  # Update manifests with version
+  update-manifests:
+    name: Update K8s Manifests
+    runs-on: ubuntu-latest
+    needs: [prepare, validate]
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Update image tags
+      run: |
+        VERSION="${{ needs.prepare.outputs.version }}"
+        
+        if [[ "$VERSION" != "latest" ]]; then
+          # Remove 'v' prefix if present for image tag
+          IMAGE_TAG="${VERSION#v}"
+          
+          # Update deployment manifests
+          sed -i "s|image: task-orchestrator:latest|image: ghcr.io/${{ env.IMAGE_NAME }}-task-orchestrator:$IMAGE_TAG|g" k8s/deployment.yaml
+          sed -i "s|image: task-orchestrator:latest|image: ghcr.io/${{ env.IMAGE_NAME }}-task-orchestrator:$IMAGE_TAG|g" k8s/worker-deployment.yaml 2>/dev/null || true
+        fi
+        
+        # Show updated manifests
+        cat k8s/deployment.yaml
+        
+    - name: Upload updated manifests
+      uses: actions/upload-artifact@v4
+      with:
+        name: k8s-manifests-${{ needs.prepare.outputs.environment }}
+        path: k8s/
+
+  # Deploy to Kubernetes
+  deploy:
+    name: Deploy to K8s
+    runs-on: ubuntu-latest
+    needs: [prepare, update-manifests]
+    environment:
+      name: ${{ needs.prepare.outputs.environment }}
+      url: ${{ needs.prepare.outputs.environment == 'production' && 'https://api.task-orchestrator.io' || 'https://api-staging.task-orchestrator.io' }}
+    if: ${{ !inputs.dry_run }}
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Download updated manifests
+      uses: actions/download-artifact@v4
+      with:
+        name: k8s-manifests-${{ needs.prepare.outputs.environment }}
+        path: k8s/
+        
+    - name: Setup kubectl
+      uses: azure/setup-kubectl@v3
+      with:
+        version: 'v1.28.0'
+        
+    - name: Configure kubectl
+      run: |
+        echo "${{ secrets.KUBECONFIG }}" | base64 -d > kubeconfig
+        export KUBECONFIG=kubeconfig
+        kubectl cluster-info
+        
+    - name: Create namespace
+      run: |
+        export KUBECONFIG=kubeconfig
+        kubectl create namespace ${{ needs.prepare.outputs.namespace }} --dry-run=client -o yaml | kubectl apply -f -
+        
+    - name: Apply ConfigMap
+      run: |
+        export KUBECONFIG=kubeconfig
+        kubectl apply -f k8s/configmap.yaml -n ${{ needs.prepare.outputs.namespace }}
+        
+    - name: Apply Secrets
+      run: |
+        export KUBECONFIG=kubeconfig
+        # Create secret from GitHub secrets if it doesn't exist
+        kubectl create secret generic task-orchestrator-secrets \
+          --from-literal=DATABASE_PASSWORD="${{ secrets.DB_PASSWORD }}" \
+          --dry-run=client -o yaml | kubectl apply -f - -n ${{ needs.prepare.outputs.namespace }}
+        
+    - name: Apply Services
+      run: |
+        export KUBECONFIG=kubeconfig
+        kubectl apply -f k8s/service.yaml -n ${{ needs.prepare.outputs.namespace }}
+        
+    - name: Apply Deployments
+      run: |
+        export KUBECONFIG=kubeconfig
+        kubectl apply -f k8s/deployment.yaml -n ${{ needs.prepare.outputs.namespace }}
+        
+    - name: Wait for rollout
+      run: |
+        export KUBECONFIG=kubeconfig
+        kubectl rollout status deployment/api -n ${{ needs.prepare.outputs.namespace }} --timeout=300s
+        kubectl rollout status deployment/worker -n ${{ needs.prepare.outputs.namespace }} --timeout=300s || true
+        kubectl rollout status deployment/dashboard -n ${{ needs.prepare.outputs.namespace }} --timeout=300s || true
+        
+    - name: Verify deployment
+      run: |
+        export KUBECONFIG=kubeconfig
+        echo "## Deployment Status" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "```" >> $GITHUB_STEP_SUMMARY
+        kubectl get pods -n ${{ needs.prepare.outputs.namespace }} >> $GITHUB_STEP_SUMMARY
+        echo "```" >> $GITHUB_STEP_SUMMARY
+        
+    - name: Run smoke tests
+      run: |
+        export KUBECONFIG=kubeconfig
+        # Get service endpoint
+        API_URL=$(kubectl get service api -n ${{ needs.prepare.outputs.namespace }} -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+        if [[ -z "$API_URL" ]]; then
+          API_URL=$(kubectl get service api -n ${{ needs.prepare.outputs.namespace }} -o jsonpath='{.spec.clusterIP}')
+        fi
+        
+        echo "Testing API at $API_URL"
+        
+        # Wait for service to be ready
+        for i in {1..30}; do
+          if kubectl exec -n ${{ needs.prepare.outputs.namespace }} deploy/api -- wget -qO- http://localhost:3002/health 2>/dev/null; then
+            echo "API is healthy"
+            break
+          fi
+          echo "Waiting for API... ($i/30)"
+          sleep 10
+        done
+        
+    - name: Cleanup
+      if: always()
+      run: rm -f kubeconfig
+
+  # Dry run summary
+  dry-run:
+    name: Dry Run Summary
+    runs-on: ubuntu-latest
+    needs: [prepare, update-manifests]
+    if: ${{ inputs.dry_run }}
+    
+    steps:
+    - name: Summary
+      run: |
+        echo "## Dry Run Summary" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "**Environment:** ${{ needs.prepare.outputs.environment }}" >> $GITHUB_STEP_SUMMARY
+        echo "**Version:** ${{ needs.prepare.outputs.version }}" >> $GITHUB_STEP_SUMMARY
+        echo "**Namespace:** ${{ needs.prepare.outputs.namespace }}" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "Manifests validated successfully. No changes applied." >> $GITHUB_STEP_SUMMARY

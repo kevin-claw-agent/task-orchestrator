@@ -16,6 +16,7 @@
     "test": "jest",
     "test:unit": "jest --testPathPattern='test/.*\\.test\\.ts' --coverage",
     "test:integration": "jest --testPathPattern='test/integration' --testTimeout=120000",
+    "test:stress": "jest --testPathPattern='test/stress' --testTimeout=300000 --runInBand",
     "test:watch": "jest --watch",
     "lint": "eslint . --ext .ts",
     "lint:fix": "eslint . --ext .ts --fix",

@@ -1,0 +1,318 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release (e.g., 1.0.0)'
+        required: true
+        type: string
+      dry_run:
+        description: 'Dry run (do not publish)'
+        required: false
+        default: false
+        type: boolean
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  # Validate release
+  validate:
+    name: Validate Release
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+        
+    - name: Validate version format
+      run: |
+        if [[ "${{ github.ref_type }}" == "tag" ]]; then
+          VERSION=${GITHUB_REF#refs/tags/v}
+        else
+          VERSION=${{ inputs.version }}
+        fi
+        
+        if [[ ! $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$ ]]; then
+          echo "Invalid version format: $VERSION"
+          exit 1
+        fi
+        echo "VERSION=$VERSION" >> $GITHUB_ENV
+        echo "Version: $VERSION"
+        
+    - name: Check package.json version
+      run: |
+        PKG_VERSION=$(node -p "require('./package.json').version")
+        if [[ "${{ github.ref_type }}" == "tag" ]]; then
+          TAG_VERSION=${GITHUB_REF#refs/tags/v}
+          if [[ "$PKG_VERSION" != "$TAG_VERSION" ]]; then
+            echo "Warning: package.json version ($PKG_VERSION) doesn't match tag ($TAG_VERSION)"
+          fi
+        fi
+        echo "Package version: $PKG_VERSION"
+
+  # Run full test suite
+  test:
+    name: Run Test Suite
+    runs-on: ubuntu-latest
+    needs: validate
+    
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: task_orchestrator_test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+          
+      redis:
+        image: redis:7-alpine
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+        cache: 'npm'
+        
+    - name: Install dependencies
+      run: npm ci
+      
+    - name: Setup database
+      run: |
+        export PGPASSWORD=postgres
+        psql -h localhost -U postgres -d task_orchestrator_test -f schema.sql
+        
+    - name: Run unit tests
+      run: npm run test:unit
+      env:
+        TEST_DB_HOST: localhost
+        TEST_DB_PORT: 5432
+        TEST_DB_NAME: task_orchestrator_test
+        TEST_DB_USER: postgres
+        TEST_DB_PASSWORD: postgres
+        TEST_REDIS_HOST: localhost
+        TEST_REDIS_PORT: 6379
+        
+    - name: Run Python tests
+      working-directory: workers/python
+      run: |
+        pip install -e ".[dev]"
+        pytest tests/ -v
+
+  # Build and publish Docker images
+  docker:
+    name: Build & Publish Docker Images
+    runs-on: ubuntu-latest
+    needs: test
+    permissions:
+      contents: read
+      packages: write
+      attestations: write
+      id-token: write
+    
+    strategy:
+      matrix:
+        include:
+          - dockerfile: ./docker/Dockerfile
+            image: task-orchestrator
+            context: .
+          - dockerfile: ./docker/Dockerfile.python
+            image: task-orchestrator-python
+            context: ./workers/python
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Setup Docker Buildx
+      uses: docker/setup-buildx-action@v3
+      
+    - name: Log in to GitHub Container Registry
+      uses: docker/login-action@v3
+      with:
+        registry: ${{ env.REGISTRY }}
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+        
+    - name: Extract metadata
+      id: meta
+      uses: docker/metadata-action@v5
+      with:
+        images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.image }}
+        tags: |
+          type=semver,pattern={{version}}
+          type=semver,pattern={{major}}.{{minor}}
+          type=semver,pattern={{major}}
+          type=raw,value=latest,enable=${{ !contains(github.ref, '-') }}
+          type=sha,prefix=,suffix=,format=short
+          
+    - name: Build and push Docker image
+      id: push
+      uses: docker/build-push-action@v5
+      with:
+        context: ${{ matrix.context }}
+        file: ${{ matrix.dockerfile }}
+        push: ${{ !inputs.dry_run }}
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}
+        platforms: linux/amd64,linux/arm64
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+        
+    - name: Generate artifact attestation
+      uses: actions/attest-build-provenance@v1
+      if: ${{ !inputs.dry_run }}
+      with:
+        subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.image }}
+        subject-digest: ${{ steps.push.outputs.digest }}
+        push-to-registry: true
+
+  # Build release artifacts
+  artifacts:
+    name: Build Release Artifacts
+    runs-on: ubuntu-latest
+    needs: test
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+        cache: 'npm'
+        
+    - name: Install dependencies
+      run: npm ci
+      
+    - name: Build
+      run: npm run build
+      
+    - name: Create release archive
+      run: |
+        mkdir -p release
+        cp -r dist release/
+        cp -r config release/
+        cp package.json release/
+        cp schema.sql release/
+        cp README.md release/
+        cp LICENSE release/ 2>/dev/null || true
+        cp CHANGELOG.md release/
+        tar -czf task-orchestrator.tar.gz release/
+        
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: release-artifacts
+        path: task-orchestrator.tar.gz
+
+  # Create GitHub Release
+  release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    needs: [docker, artifacts]
+    permissions:
+      contents: write
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+        
+    - name: Get version
+      id: get_version
+      run: |
+        if [[ "${{ github.ref_type }}" == "tag" ]]; then
+          VERSION=${GITHUB_REF#refs/tags/v}
+        else
+          VERSION=${{ inputs.version }}
+        fi
+        echo "version=$VERSION" >> $GITHUB_OUTPUT
+        
+    - name: Generate release notes
+      id: release_notes
+      run: |
+        VERSION=${{ steps.get_version.outputs.version }}
+        
+        # Extract changelog section for this version
+        if [[ -f CHANGELOG.md ]]; then
+          NOTES=$(awk "/## \\[$VERSION\]/{flag=1;next}/## \\[/{flag=0}flag" CHANGELOG.md)
+          if [[ -z "$NOTES" ]]; then
+            NOTES="Release $VERSION"
+          fi
+        else
+          NOTES="Release $VERSION"
+        fi
+        
+        # Add Docker image info
+        NOTES="$NOTES
+
+## Docker Images
+
+\`\`\`bash
+# API Server
+docker pull ghcr.io/${{ github.repository }}-task-orchestrator:v$VERSION
+
+# Python Worker
+docker pull ghcr.io/${{ github.repository }}-task-orchestrator-python:v$VERSION
+\`\`\`"
+        
+        echo "notes<<EOF" >> $GITHUB_OUTPUT
+        echo "$NOTES" >> $GITHUB_OUTPUT
+        echo "EOF" >> $GITHUB_OUTPUT
+        
+    - name: Download artifacts
+      uses: actions/download-artifact@v4
+      with:
+        name: release-artifacts
+        
+    - name: Create Release
+      if: ${{ !inputs.dry_run }}
+      uses: softprops/action-gh-release@v1
+      with:
+        name: v${{ steps.get_version.outputs.version }}
+        body: ${{ steps.release_notes.outputs.notes }}
+        files: task-orchestrator.tar.gz
+        draft: ${{ contains(steps.get_version.outputs.version, '-') }}
+        prerelease: ${{ contains(steps.get_version.outputs.version, '-') }}
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        
+    - name: Dry run summary
+      if: ${{ inputs.dry_run }}
+      run: |
+        echo "## Dry Run Summary" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "Version: ${{ steps.get_version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "**Would have created:**" >> $GITHUB_STEP_SUMMARY
+        echo "- Docker images: ghcr.io/${{ github.repository }}-task-orchestrator:v${{ steps.get_version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
+        echo "- Docker images: ghcr.io/${{ github.repository }}-task-orchestrator-python:v${{ steps.get_version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
+        echo "- GitHub Release: v${{ steps.get_version.outputs.version }}" >> $GITHUB_STEP_SUMMARY

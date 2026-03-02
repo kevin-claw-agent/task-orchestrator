@@ -1,0 +1,46 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: task-orchestrator-config-staging
+  namespace: task-orchestrator-staging
+data:
+  NODE_ENV: "staging"
+  DATABASE_URL: "postgresql://postgres:postgres@postgres:5432/task_orchestrator"
+  REDIS_URL: "redis://redis:6379"
+  PORT: "3002"
+  DASHBOARD_PORT: "3003"
+  WORKER_CONCURRENCY: "10"
+  TASK_API_URL: "http://api:3002"
+  WORKER_TYPES: "email.send,image.process,report.generate"
+  LOG_LEVEL: "info"
+  LOG_FORMAT: "json"
+  ENABLE_METRICS: "true"
+  ENABLE_DASHBOARD: "true"
+  METRICS_PORT: "9090"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: task-orchestrator-config-production
+  namespace: task-orchestrator
+data:
+  NODE_ENV: "production"
+  DATABASE_URL: "postgresql://postgres:postgres@postgres:5432/task_orchestrator"
+  REDIS_URL: "redis://redis-master:6379"
+  PORT: "3002"
+  DASHBOARD_PORT: "3003"
+  WORKER_CONCURRENCY: "20"
+  TASK_API_URL: "http://api:3002"
+  WORKER_TYPES: "email.send,image.process,report.generate,webhook.call,data.sync"
+  LOG_LEVEL: "warn"
+  LOG_FORMAT: "json"
+  ENABLE_METRICS: "true"
+  ENABLE_DASHBOARD: "true"
+  METRICS_PORT: "9090"
+  TRACING_ENABLED: "true"
+  MAX_PAYLOAD_SIZE: "10mb"
+  RATE_LIMIT_ENABLED: "true"
+  RATE_LIMIT_REQUESTS: "1000"
+  RATE_LIMIT_WINDOW: "60000"
+  GRACEFUL_SHUTDOWN_TIMEOUT: "30000"
+  HEALTH_CHECK_INTERVAL: "5000"

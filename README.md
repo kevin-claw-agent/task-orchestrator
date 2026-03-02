@@ -300,16 +300,153 @@ Available at `/metrics`:
 
 ## Development
 
+### Development Workflow
+
+We follow [Git Flow](https://nvie.com/posts/a-successful-git-branching-model/) branching strategy:
+
+```
+master (production releases)
+  ↑
+develop (integration)
+  ↑
+feature/* (feature development)
+  ↑
+test (staging/testing)
+```
+
+#### Branch Structure
+
+- **`master`**: Production-ready code only
+- **`develop`**: Integration branch for new features
+- **`test`**: Staging/testing environment
+- **`feature/*`**: Individual feature branches (e.g., `feature/priority-queues`)
+- **`hotfix/*`**: Emergency production fixes
+- **`release/*`**: Release preparation branches
+
+#### Getting Started
+
 ```bash
-# Run tests
+# Clone the repository
+git clone https://github.com/kevin-claw-agent/task-orchestrator
+cd task-orchestrator
+
+# Switch to develop branch
+git checkout develop
+
+# Create a feature branch
+git checkout -b feature/my-feature develop
+
+# Make changes and commit
+npm test
+npm run lint
+git add .
+git commit -m "feat: add new feature"
+
+# Push and create PR
+git push origin feature/my-feature
+# Create PR to develop branch on GitHub
+```
+
+#### Commit Convention
+
+We use [Conventional Commits](https://www.conventionalcommits.org/):
+
+- `feat`: New feature
+- `fix`: Bug fix
+- `docs`: Documentation changes
+- `style`: Code style changes
+- `refactor`: Code refactoring
+- `perf`: Performance improvements
+- `test`: Adding or updating tests
+- `chore`: Build process changes
+- `ci`: CI/CD changes
+
+Example: `feat(worker): add auto-reload capability`
+
+### Environment Setup
+
+#### Environment Files
+
+The project includes environment-specific configurations:
+
+| File | Environment | Use Case |
+|------|-------------|----------|
+| `.env.development` | Development | Local development |
+| `.env.test` | Testing | Automated test runs |
+| `.env.staging` | Staging | Pre-production testing |
+| `.env.production` | Production | Live deployment |
+| `.env.example` | Template | Copy to create `.env` |
+
+```bash
+# Setup for development
+cp .env.example .env.development.local
+# Edit .env.development.local with your settings
+
+# Setup for testing
+cp .env.example .env.test.local
+```
+
+### Running Tests
+
+```bash
+# Run all tests
 npm test
 
-# Build
+# Run with coverage
+npm run test:unit
+
+# Run integration tests
+npm run test:integration
+
+# Run stress tests
+npm run test:stress
+
+# Run specific test file
+npm test -- --testPathPattern='worker.test.ts'
+
+# Watch mode
+npm run test:watch
+```
+
+#### Python Worker Tests
+
+```bash
+cd workers/python
+pip install -e ".[dev]"
+pytest tests/ -v --cov=task_orchestrator
+```
+
+### Build & Deploy
+
+```bash
+# Build TypeScript
 npm run build
 
-# Start in development mode
-npm run dev
+# Build Docker images
+docker build -f docker/Dockerfile -t task-orchestrator:latest .
+docker build -f docker/Dockerfile.python -t task-orchestrator-python:latest workers/python
+
+# Deploy to Kubernetes
+kubectl apply -f k8s/
 ```
+
+### CI/CD Workflows
+
+| Workflow | Trigger | Purpose |
+|----------|---------|---------|
+| `ci.yml` | PR to develop/master | Lint, type check, unit tests |
+| `test.yml` | Push to develop/test | Full test suite, integration tests |
+| `release.yml` | Tag push (v*) | Build, publish Docker images, create release |
+| `deploy-k8s.yml` | Release published | Deploy to Kubernetes |
+| `pages.yml` | Push to master | Deploy demo site to GitHub Pages |
+
+### Contributing
+
+Please read [CONTRIBUTING.md](./CONTRIBUTING.md) for detailed contribution guidelines.
+
+### Release Process
+
+See [RELEASE.md](./RELEASE.md) for the full release workflow.
 
 ## License
 
