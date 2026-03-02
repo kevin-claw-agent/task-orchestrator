@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>API Documentation - Task Orchestrator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700&family=Rajdhani:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-primary: #0d0d0d;
+      --bg-secondary: #141414;
+      --bg-card: #1f1f1f;
+      --border-color: #2a2a2a;
+      --accent-primary: #ff6b35;
+      --accent-glow: rgba(255, 107, 53, 0.3);
+      --text-primary: #f5f5f5;
+      --text-secondary: #a0a0a0;
+      --text-muted: #666;
+      --font-display: 'Orbitron', sans-serif;
+      --font-body: 'Rajdhani', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.6;
+    }
+
+    .grid-bg {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      background-image: 
+        linear-gradient(rgba(255, 107, 53, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 107, 53, 0.03) 1px, transparent 1px);
+      background-size: 50px 50px;
+    }
+
+    /* Navbar */
+    .navbar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      background: rgba(13, 13, 13, 0.98);
+      border-bottom: 1px solid var(--border-color);
+      padding: 1rem 0;
+    }
+
+    .nav-container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 0 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      text-decoration: none;
+    }
+
+    .logo-icon {
+      width: 36px;
+      height: 36px;
+    }
+
+    .logo-icon svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .logo-text {
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .logo-text span {
+      color: var(--accent-primary);
+    }
+
+    .back-link {
+      color: var(--text-secondary);
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      transition: color 0.3s;
+    }
+
+    .back-link:hover {
+      color: var(--accent-primary);
+    }
+
+    /* Main Content */
+    .doc-layout {
+      display: flex;
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 100px 2rem 4rem;
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 260px;
+      flex-shrink: 0;
+      position: fixed;
+      height: calc(100vh - 100px);
+      overflow-y: auto;
+      padding-right: 1rem;
+    }
+
+    .sidebar-nav {
+      list-style: none;
+    }
+
+    .sidebar-nav li {
+      margin-bottom: 0.5rem;
+    }
+
+    .sidebar-nav a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.95rem;
+      display: block;
+      padding: 0.5rem 0.75rem;
+      border-radius: 4px;
+      transition: all 0.3s;
+    }
+
+    .sidebar-nav a:hover,
+    .sidebar-nav a.active {
+      color: var(--accent-primary);
+      background: var(--accent-glow);
+    }
+
+    .sidebar-nav .section-title {
+      font-family: var(--font-display);
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      padding: 1rem 0.75rem 0.5rem;
+      margin-top: 1rem;
+    }
+
+    /* Content */
+    .content {
+      flex: 1;
+      margin-left: 280px;
+      max-width: 800px;
+    }
+
+    .content h1 {
+      font-family: var(--font-display);
+      font-size: 2.5rem;
+      margin-bottom: 1rem;
+      color: var(--accent-primary);
+    }
+
+    .content h2 {
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      margin: 2.5rem 0 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .content h3 {
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      margin: 2rem 0 0.75rem;
+    }
+
+    .content h4 {
+      font-size: 1.1rem;
+      margin: 1.5rem 0 0.5rem;
+      color: var(--text-secondary);
+    }
+
+    .content p {
+      margin-bottom: 1rem;
+      color: var(--text-secondary);
+    }
+
+    .content ul, .content ol {
+      margin: 1rem 0;
+      padding-left: 1.5rem;
+      color: var(--text-secondary);
+    }
+
+    .content li {
+      margin-bottom: 0.5rem;
+    }
+
+    .content a {
+      color: var(--accent-primary);
+    }
+
+    .content a:hover {
+      text-decoration: none;
+    }
+
+    /* API Endpoint */
+    .endpoint {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      margin: 1.5rem 0;
+      overflow: hidden;
+    }
+
+    .endpoint-header {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 1rem;
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .method {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 0.25rem 0.75rem;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+
+    .method.post { background: #4caf50; color: #000; }
+    .method.get { background: #2196f3; color: #fff; }
+    .method.delete { background: #f44336; color: #fff; }
+    .method.put { background: #ff9800; color: #000; }
+
+    .path {
+      font-family: var(--font-mono);
+      font-size: 0.95rem;
+    }
+
+    .endpoint-body {
+      padding: 1.5rem;
+    }
+
+    .endpoint-body h4 {
+      margin-top: 0;
+    }
+
+    /* Code Block */
+    .code-block {
+      background: #0a0a0a;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      overflow: hidden;
+      margin: 1rem 0;
+    }
+
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 1rem;
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .code-title {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    pre {
+      padding: 1rem;
+      overflow-x: auto;
+      margin: 0;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      line-height: 1.6;
+      color: var(--text-primary);
+    }
+
+    .code-comment { color: var(--text-muted); }
+    .code-keyword { color: #ff79c6; }
+    .code-string { color: #f1fa8c; }
+    .code-number { color: #bd93f9; }
+
+    /* Table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0;
+      font-size: 0.9rem;
+    }
+
+    th, td {
+      padding: 0.75rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    th {
+      font-family: var(--font-display);
+      font-weight: 600;
+      color: var(--accent-primary);
+      background: var(--bg-secondary);
+    }
+
+    td {
+      color: var(--text-secondary);
+    }
+
+    tr:hover td {
+      background: var(--bg-secondary);
+    }
+
+    /* Tags */
+    .tag {
+      display: inline-block;
+      padding: 0.25rem 0.5rem;
+      background: var(--accent-glow);
+      border: 1px solid var(--accent-primary);
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--accent-primary);
+      margin-right: 0.5rem;
+    }
+
+    /* Responsive */
+    @media (max-width: 1024px) {
+      .sidebar {
+        display: none;
+      }
+      .content {
+        margin-left: 0;
+      }
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--bg-secondary);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-color);
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--accent-primary);
+    }
+  </style>
+</head>
+<body>
+  <div class="grid-bg"></div>
+
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="../index.html" class="logo">
+        <div class="logo-icon">
+          <svg viewBox="0 0 100 100" fill="none">
+            <circle cx="50" cy="50" r="20" stroke="#ff6b35" stroke-width="3"/>
+            <path d="M50 15v15M50 70v15M15 50h15M70 50h15M28 28l10 10M62 62l10 10M28 72l10-10M62 38l10-10" stroke="#ff6b35" stroke-width="4"/>
+            <circle cx="50" cy="50" r="8" fill="#ff6b35"/>
+          </svg>
+        </div>
+        <span class="logo-text">Task<span>Orchestrator</span></span>
+      </a>
+      <a href="../index.html" class="back-link">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M19 12H5M12 19l-7-7 7-7"/>
+        </svg>
+        返回首页
+      </a>
+    </div>
+  </nav>
+
+  <div class="doc-layout">
+    <aside class="sidebar">
+      <ul class="sidebar-nav">
+        <li class="section-title">Task API</li>
+        <li><a href="#create-task">创建任务</a></li>
+        <li><a href="#get-task">获取任务</a></li>
+        <li><a href="#list-tasks">列出任务</a></li>
+        <li><a href="#cancel-task">取消任务</a></li>
+
+        <li class="section-title">Admin API</li>
+        <li><a href="#admin-stats">全局统计</a></li>
+        <li><a href="#worker-drain">Worker 管理</a></li>
+        <li><a href="#queue-control">队列控制</a></li>
+        <li><a href="#dlq">死信队列</a></li>
+
+        <li class="section-title">Dashboard</li>
+        <li><a href="#sse">SSE 实时流</a></li>
+      </ul>
+    </aside>
+
+    <main class="content">
+      <h1>API 文档</h1>
+      <p>Task Orchestrator 提供完整的 RESTful API 用于任务管理和系统运维。API Base URL: <code>http://localhost:3002</code></p>
+
+      <h2 id="task-api">Task API</h2>
+      <p>核心任务管理接口，用于创建、查询和控制任务执行。</p>
+
+      <h3 id="create-task">创建任务</h3>
+      <div class="endpoint">
+        <div class="endpoint-header">
+          <span class="method post">POST</span>
+          <span class="path">/tasks</span>
+        </div>
+        <div class="endpoint-body">
+          <p>创建新任务到队列中等待执行。</p>
+          
+          <h4>请求体</h4>
+          <table>
+            <tr><th>字段</th><th>类型</th><th>必需</th><th>描述</th></tr>
+            <tr><td>type</td><td>string</td><td>是</td><td>任务类型，决定处理器</td></tr>
+            <tr><td>payload</td><td>object</td><td>是</td><td>任务数据</td></tr>
+            <tr><td>priority</td><td>integer</td><td>否</td><td>优先级 1-10，默认 5</td></tr>
+            <tr><td>maxRetries</td><td>integer</td><td>否</td><td>最大重试次数，默认 3</td></tr>
+            <tr><td>idempotencyKey</td><td>string</td><td>否</td><td>幂等性密钥</td></tr>
+            <tr><td>scheduledAt</td><td>ISO8601</td><td>否</td><td>计划执行时间</td></tr>
+          </table>
+
+          <div class="code-block">
+            <div class="code-header"><span class="code-title">请求示例</span></div>
+            <pre><code>{
+  "type": "email.send",
+  "payload": {
+    "to": "user@example.com",
+    "subject": "Welcome",
+    "body": "Hello!"
+  },
+  "priority": 5,
+  "maxRetries": 3,
+  "idempotencyKey": "unique-key-123"
+}</code></pre>
+          </div>
+
+          <div class="code-block">
+            <div class="code-header"><span class="code-title">响应 201 Created</span></div>
+            <pre><code>{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "type": "email.send",
+  "payload": { "to": "user@example.com" },
+  "status": "pending",
+  "priority": 5,
+  "createdAt": "2024-01-15T10:30:00.000Z"
+}</code></pre>
+          </div>
+        </div>
+      </div>
+
+      <h3 id="get-task">获取任务</h3>
+      <div class="endpoint">
+        <div class="endpoint-header">
+          <span class="method get">GET</span>
+          <span class="path">/tasks/:id</span>
+        </div>
+        <div class="endpoint-body">
+          <p>获取任务详情，包含执行历史记录。</p>
+          
+          <div class="code-block">
+            <div class="code-header"><span class="code-title">响应 200 OK</span></div>
+            <pre><code>{
+  "task": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "type": "email.send",
+    "status": "completed",
+    "payload": {"to": "user@example.com"},
+    "created_at": "2024-01-15T10:30:00.000Z",
+    "updated_at": "2024-01-15T10:30:05.000Z"
+  },
+  "runs": [
+    {
+      "id": "660e8400-e29b-41d4-a716-446655440001",
+      "attempt": 1,
+      "worker_id": "worker-1-12345",
+      "status": "completed",
+      "output": {"sent": true},
+      "duration_ms": 4500
+    }
+  ]
+}</code></pre>
+          </div>
+        </div>
+      </div>
+
+      <h3 id="list-tasks">列出任务</h3>
+      <div class="endpoint">
+        <div class="endpoint-header">
+          <span class="method get">GET</span>
+          <span class="path">/tasks?status=pending&amp;limit=10</span>
+        </div>
+        <div class="endpoint-body">
+          <h4>查询参数</h4>
+          <ul>
+            <li><strong>status</strong> - pending | running | completed | failed | cancelled</li>
+            <li><strong>type</strong> - 任务类型过滤</li>
+            <li><strong>limit</strong> - 返回数量 (默认 10, 最大 100)</li>
+            <li><strong>offset</strong> - 分页偏移</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3 id="cancel-task">取消任务</h3>
+      <div class="endpoint">
+        <div class="endpoint-header">
+          <span class="method post">POST</span>
+          <span class="path">/tasks/:id/cancel</span>
+        </div>
+        <div class="endpoint-body">
+          <p>取消待处理的任务。已运行的任务无法取消。</p>
+        </div>
+      </div>
+
+      <h2 id="admin-api">Admin API</h2>
+      <p>系统管理和运维接口。Base URL: <code>http://localhost:3002/admin</code></p>
+
+      <h3 id="admin-stats">全局统计</h3>
+      <div class="endpoint">
+        <div class="endpoint-header">
+          <span class="method get">GET</span>
+          <span class="path">/admin/stats</span>
+        </div>
+        <div class="endpoint-body">
+          <p>获取系统全局统计信息。</p>
+          
+          <div class="code-block">
+            <div class="code-header"><span class="code-title">响应示例</span></div>
+            <pre><code>{
+  "tasks": {
+    "byStatus": {
+      "pending": 10,
+      "running": 5,
+      "completed": 1000,
+      "failed": 20
+    }
+  },
+  "runs": {
+    "successRate": 0.96,
+    "avgDurationMs": 2500
+  },
+  "workers": {
+    "active": 5,
+    "draining": 1
+  },
+  "latency": {
+    "p50": 1200,
+    "p95": 3500,
+    "p99": 5000
+  }
+}</code></pre>
+          </div>
+        </div>
+      </div>
+
+      <h3 id="worker-drain">Worker 管理</h3>
+      <div class="endpoint">
+        <div class="endpoint-header">
+          <span class="method post">POST</span>
+          <span class="path">/admin/workers/:id/drain</span>
+        </div>
+        <div class="endpoint-body">
+          <p>将 Worker 设置为 drain 模式，优雅地停止接受新任务。</p>
+        </div>
+      </div>
+
+      <div class="endpoint">
+        <div class="endpoint-header">
+          <span class="method post">POST</span>
+          <span class="path">/admin/workers/shutdown</span>
+        </div>
+        <div class="endpoint-body">
+          <p>优雅关闭所有 Worker。支持 timeoutSeconds 参数。</p>
+        </div>
+      </div>
+
+      <h3 id="queue-control">队列控制</h3>
+      <div class="endpoint">
+        <div class="endpoint-header">
+          <span class="method post">POST</span>
+          <span class="path">/admin/queues/pause</span>
+        </div>
+        <div class="endpoint-body">
+          <p>暂停队列处理。需要 queueName 参数。</p>
+        </div>
+      </div>
+
+      <div class="endpoint">
+        <div class="endpoint-header">
+          <span class="method post">POST</span>
+          <span class="path">/admin/queues/resume</span>
+        </div>
+        <div class="endpoint-body">
+          <p>恢复队列处理。</p>
+        </div>
+      </div>
+
+      <h3 id="dlq">死信队列 (DLQ)</h3>
+      <div class="endpoint">
+        <div class="endpoint-header">
+          <span class="method get">GET</span>
+          <span class="path">/admin/dlq</span>
+        </div>
+        <div class="endpoint-body">
+          <p>获取死信队列中的失败任务。</p>
+        </div>
+      </div>
+
+      <div class="endpoint">
+        <div class="endpoint-header">
+          <span class="method post">POST</span>
+          <span class="path">/admin/dlq/:taskId/retry</span>
+        </div>
+        <div class="endpoint-body">
+          <p>重试 DLQ 中的指定任务。</p>
+        </div>
+      </div>
+
+      <h2 id="dashboard">Dashboard API</h2>
+      <p>Dashboard 提供 SSE (Server-Sent Events) 实时数据流。</p>
+
+      <h3 id="sse">SSE 实时流</h3>
+      <div class="endpoint">
+        <div class="endpoint-header">
+          <span class="method get">GET</span>
+          <span class="path">/api/stream</span>
+        </div>
+        <div class="endpoint-body">
+          <p>建立 SSE 连接获取实时更新。</p>
+          
+          <h4>事件类型</h4>
+          <ul>
+            <li><strong>stats</strong> - 每 2 秒发送统计信息</li>
+            <li><strong>workers</strong> - 每 5 秒发送 Worker 状态</li>
+            <li><strong>tasks</strong> - 每 3 秒发送最近任务</li>
+            <li><strong>heartbeat</strong> - 每 30 秒心跳</li>
+          </ul>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

@@ -3,516 +3,1916 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Task Orchestrator - Demo</title>
-  <link rel="stylesheet" href="styles.css">
+  <title>Task Orchestrator - 分布式任务调度系统</title>
+  <meta name="description" content="生产级分布式任务编排框架，支持多语言 Worker、实时监控和高级队列功能">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    /* CSS Variables */
+    :root {
+      --bg-primary: #0d0d0d;
+      --bg-secondary: #141414;
+      --bg-tertiary: #1a1a1a;
+      --bg-card: #1f1f1f;
+      --border-color: #2a2a2a;
+      --border-highlight: #333;
+      
+      --accent-primary: #ff6b35;
+      --accent-secondary: #ff8c42;
+      --accent-glow: rgba(255, 107, 53, 0.3);
+      --accent-dim: rgba(255, 107, 53, 0.1);
+      
+      --text-primary: #f5f5f5;
+      --text-secondary: #a0a0a0;
+      --text-muted: #666;
+      
+      --success: #4caf50;
+      --warning: #ff9800;
+      --error: #f44336;
+      --info: #2196f3;
+      
+      --font-display: 'Orbitron', sans-serif;
+      --font-body: 'Rajdhani', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+      
+      --gear-size: 60px;
+    }
+
+    /* Reset & Base */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* Grid Background */
+    .grid-bg {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      background-image: 
+        linear-gradient(rgba(255, 107, 53, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 107, 53, 0.03) 1px, transparent 1px);
+      background-size: 50px 50px;
+    }
+
+    .grid-bg::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(ellipse at center, transparent 0%, var(--bg-primary) 80%);
+    }
+
+    /* Scanlines Effect */
+    .scanlines {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0, 0, 0, 0.1) 2px,
+        rgba(0, 0, 0, 0.1) 4px
+      );
+      opacity: 0.3;
+    }
+
+    /* Navigation */
+    .navbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      background: rgba(13, 13, 13, 0.95);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-color);
+      padding: 1rem 0;
+    }
+
+    .nav-container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 0 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      text-decoration: none;
+    }
+
+    .logo-icon {
+      width: 40px;
+      height: 40px;
+      position: relative;
+    }
+
+    .logo-icon svg {
+      width: 100%;
+      height: 100%;
+      animation: rotate 20s linear infinite;
+    }
+
+    @keyframes rotate {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .logo-text {
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: 1px;
+    }
+
+    .logo-text span {
+      color: var(--accent-primary);
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 2rem;
+      list-style: none;
+    }
+
+    .nav-links a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 1rem;
+      transition: color 0.3s;
+      position: relative;
+      padding: 0.5rem 0;
+    }
+
+    .nav-links a::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 0;
+      height: 2px;
+      background: var(--accent-primary);
+      transition: width 0.3s;
+    }
+
+    .nav-links a:hover {
+      color: var(--accent-primary);
+    }
+
+    .nav-links a:hover::after {
+      width: 100%;
+    }
+
+    .nav-cta {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1.5rem;
+      font-family: var(--font-body);
+      font-size: 1rem;
+      font-weight: 600;
+      text-decoration: none;
+      border-radius: 4px;
+      transition: all 0.3s;
+      cursor: pointer;
+      border: none;
+    }
+
+    .btn-primary {
+      background: var(--accent-primary);
+      color: var(--bg-primary);
+      box-shadow: 0 0 20px var(--accent-glow);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-secondary);
+      box-shadow: 0 0 30px var(--accent-glow);
+      transform: translateY(-2px);
+    }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--accent-primary);
+      border: 1px solid var(--accent-primary);
+    }
+
+    .btn-secondary:hover {
+      background: var(--accent-dim);
+      box-shadow: 0 0 20px var(--accent-glow);
+    }
+
+    .btn-outline {
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid var(--border-color);
+    }
+
+    .btn-outline:hover {
+      border-color: var(--accent-primary);
+      color: var(--accent-primary);
+    }
+
+    /* Mobile Menu */
+    .mobile-menu-btn {
+      display: none;
+      background: none;
+      border: none;
+      color: var(--text-primary);
+      font-size: 1.5rem;
+      cursor: pointer;
+    }
+
+    /* Main Content */
+    main {
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Section Base */
+    section {
+      padding: 6rem 0;
+      position: relative;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 0 2rem;
+    }
+
+    .section-header {
+      text-align: center;
+      margin-bottom: 4rem;
+    }
+
+    .section-label {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      color: var(--accent-primary);
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+    }
+
+    .section-label::before,
+    .section-label::after {
+      content: '';
+      width: 30px;
+      height: 1px;
+      background: var(--accent-primary);
+    }
+
+    .section-title {
+      font-family: var(--font-display);
+      font-size: 2.5rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+    }
+
+    .section-desc {
+      color: var(--text-secondary);
+      font-size: 1.125rem;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    /* Hero Section */
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-top: 80px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 800px;
+      height: 800px;
+      background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+      transform: translate(-50%, -50%);
+      animation: pulse 4s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.3; transform: translate(-50%, -50%) scale(1); }
+      50% { opacity: 0.6; transform: translate(-50%, -50%) scale(1.1); }
+    }
+
+    .hero-content {
+      text-align: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1rem;
+      background: var(--accent-dim);
+      border: 1px solid var(--accent-primary);
+      border-radius: 50px;
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      color: var(--accent-primary);
+      margin-bottom: 2rem;
+    }
+
+    .hero-badge::before {
+      content: '';
+      width: 8px;
+      height: 8px;
+      background: var(--accent-primary);
+      border-radius: 50%;
+      animation: blink 1.5s ease-in-out infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .hero-title {
+      font-family: var(--font-display);
+      font-size: clamp(2.5rem, 8vw, 5rem);
+      font-weight: 900;
+      line-height: 1.1;
+      margin-bottom: 1.5rem;
+      text-transform: uppercase;
+    }
+
+    .hero-title .highlight {
+      color: var(--accent-primary);
+      text-shadow: 0 0 40px var(--accent-glow);
+    }
+
+    .hero-subtitle {
+      font-size: 1.5rem;
+      color: var(--text-secondary);
+      margin-bottom: 2rem;
+      font-weight: 500;
+    }
+
+    .hero-desc {
+      font-size: 1.125rem;
+      color: var(--text-muted);
+      max-width: 700px;
+      margin: 0 auto 3rem;
+      line-height: 1.8;
+    }
+
+    .hero-cta {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .hero-stats {
+      display: flex;
+      justify-content: center;
+      gap: 4rem;
+      margin-top: 4rem;
+      padding-top: 4rem;
+      border-top: 1px solid var(--border-color);
+    }
+
+    .stat-item {
+      text-align: center;
+    }
+
+    .stat-value {
+      font-family: var(--font-display);
+      font-size: 2.5rem;
+      font-weight: 700;
+      color: var(--accent-primary);
+    }
+
+    .stat-label {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+
+    /* Decorative Gears */
+    .gear {
+      position: absolute;
+      opacity: 0.1;
+      pointer-events: none;
+    }
+
+    .gear-1 {
+      top: 10%;
+      right: 5%;
+      width: 200px;
+      height: 200px;
+      animation: rotate 30s linear infinite;
+    }
+
+    .gear-2 {
+      bottom: 20%;
+      left: 5%;
+      width: 150px;
+      height: 150px;
+      animation: rotate 25s linear infinite reverse;
+    }
+
+    /* Features Section */
+    .features {
+      background: var(--bg-secondary);
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .feature-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 2rem;
+      transition: all 0.3s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .feature-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 3px;
+      background: linear-gradient(90deg, var(--accent-primary), transparent);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 0.3s;
+    }
+
+    .feature-card:hover {
+      border-color: var(--accent-primary);
+      transform: translateY(-5px);
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+    }
+
+    .feature-card:hover::before {
+      transform: scaleX(1);
+    }
+
+    .feature-icon {
+      width: 60px;
+      height: 60px;
+      background: var(--accent-dim);
+      border: 1px solid var(--accent-primary);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 1.5rem;
+    }
+
+    .feature-icon svg {
+      width: 30px;
+      height: 30px;
+      stroke: var(--accent-primary);
+    }
+
+    .feature-title {
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      font-weight: 600;
+      margin-bottom: 0.75rem;
+    }
+
+    .feature-desc {
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      line-height: 1.7;
+    }
+
+    /* Architecture Section */
+    .architecture-diagram {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 3rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .architecture-diagram::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: 
+        linear-gradient(90deg, var(--border-color) 1px, transparent 1px),
+        linear-gradient(var(--border-color) 1px, transparent 1px);
+      background-size: 20px 20px;
+      opacity: 0.3;
+      pointer-events: none;
+    }
+
+    .arch-layer {
+      display: flex;
+      justify-content: center;
+      gap: 2rem;
+      margin-bottom: 2rem;
+      position: relative;
+      z-index: 1;
+    }
+
+    .arch-component {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-highlight);
+      border-radius: 8px;
+      padding: 1.5rem 2rem;
+      text-align: center;
+      min-width: 150px;
+      position: relative;
+    }
+
+    .arch-component.primary {
+      border-color: var(--accent-primary);
+      background: var(--accent-dim);
+    }
+
+    .arch-component::after {
+      content: '';
+      position: absolute;
+      bottom: -2rem;
+      left: 50%;
+      width: 2px;
+      height: 2rem;
+      background: var(--accent-primary);
+      transform: translateX(-50%);
+    }
+
+    .arch-layer:last-child .arch-component::after {
+      display: none;
+    }
+
+    .arch-icon {
+      font-size: 2rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .arch-name {
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    .arch-port {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--accent-primary);
+      margin-top: 0.25rem;
+    }
+
+    .arch-connector {
+      position: absolute;
+      left: 50%;
+      bottom: -1rem;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 8px solid transparent;
+      border-right: 8px solid transparent;
+      border-top: 8px solid var(--accent-primary);
+    }
+
+    /* Tech Stack Section */
+    .tech-stack {
+      background: var(--bg-secondary);
+    }
+
+    .tech-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 2rem;
+    }
+
+    .tech-category {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 2rem;
+    }
+
+    .tech-category-title {
+      font-family: var(--font-display);
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 1.5rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .tech-items {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .tech-item {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.75rem;
+      background: var(--bg-tertiary);
+      border-radius: 6px;
+      transition: all 0.3s;
+    }
+
+    .tech-item:hover {
+      background: var(--accent-dim);
+      border-left: 3px solid var(--accent-primary);
+    }
+
+    .tech-logo {
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+    }
+
+    .tech-info {
+      flex: 1;
+    }
+
+    .tech-name {
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+
+    .tech-desc {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* Deployment Section */
+    .deployment-tabs {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      margin-bottom: 2rem;
+    }
+
+    .tab-btn {
+      padding: 0.75rem 2rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      color: var(--text-secondary);
+      font-family: var(--font-body);
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .tab-btn.active {
+      background: var(--accent-dim);
+      border-color: var(--accent-primary);
+      color: var(--accent-primary);
+    }
+
+    .tab-btn:hover:not(.active) {
+      border-color: var(--border-highlight);
+      color: var(--text-primary);
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    .code-block {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 1.5rem;
+      background: var(--bg-tertiary);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .code-title {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .code-title::before {
+      content: '';
+      width: 12px;
+      height: 12px;
+      background: var(--accent-primary);
+      border-radius: 2px;
+    }
+
+    .code-copy {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 0.875rem;
+      transition: color 0.3s;
+    }
+
+    .code-copy:hover {
+      color: var(--accent-primary);
+    }
+
+    pre {
+      padding: 1.5rem;
+      overflow-x: auto;
+      margin: 0;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      line-height: 1.7;
+      color: var(--text-primary);
+    }
+
+    .code-comment { color: var(--text-muted); }
+    .code-keyword { color: #ff79c6; }
+    .code-string { color: #f1fa8c; }
+    .code-number { color: #bd93f9; }
+
+    /* Installation Section */
+    .installation {
+      background: var(--bg-secondary);
+    }
+
+    .steps {
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    .step {
+      display: flex;
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+      position: relative;
+    }
+
+    .step:not(:last-child)::after {
+      content: '';
+      position: absolute;
+      left: 20px;
+      top: 50px;
+      width: 2px;
+      height: calc(100% + 1rem);
+      background: var(--border-color);
+    }
+
+    .step-number {
+      width: 42px;
+      height: 42px;
+      background: var(--accent-dim);
+      border: 2px solid var(--accent-primary);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-weight: 700;
+      color: var(--accent-primary);
+      flex-shrink: 0;
+      position: relative;
+      z-index: 1;
+    }
+
+    .step-content {
+      flex: 1;
+      padding-top: 0.5rem;
+    }
+
+    .step-title {
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+
+    .step-desc {
+      color: var(--text-secondary);
+      margin-bottom: 1rem;
+    }
+
+    .step-code {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 1rem;
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      color: var(--text-primary);
+    }
+
+    /* Documentation Section */
+    .docs-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .doc-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 2rem;
+      text-decoration: none;
+      color: var(--text-primary);
+      transition: all 0.3s;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .doc-card:hover {
+      border-color: var(--accent-primary);
+      transform: translateY(-3px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    }
+
+    .doc-icon {
+      width: 50px;
+      height: 50px;
+      background: var(--accent-dim);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 1.5rem;
+    }
+
+    .doc-icon svg {
+      width: 24px;
+      height: 24px;
+      stroke: var(--accent-primary);
+    }
+
+    .doc-title {
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      font-weight: 600;
+      margin-bottom: 0.75rem;
+    }
+
+    .doc-desc {
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      line-height: 1.6;
+      flex: 1;
+    }
+
+    .doc-link {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: var(--accent-primary);
+      font-weight: 600;
+      margin-top: 1.5rem;
+    }
+
+    /* Footer */
+    footer {
+      background: var(--bg-secondary);
+      border-top: 1px solid var(--border-color);
+      padding: 4rem 0 2rem;
+    }
+
+    .footer-content {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 3rem;
+      margin-bottom: 3rem;
+    }
+
+    .footer-brand {
+      max-width: 300px;
+    }
+
+    .footer-logo {
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+    }
+
+    .footer-logo span {
+      color: var(--accent-primary);
+    }
+
+    .footer-desc {
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      line-height: 1.7;
+    }
+
+    .footer-links h4 {
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 1.5rem;
+      color: var(--text-primary);
+    }
+
+    .footer-links ul {
+      list-style: none;
+    }
+
+    .footer-links li {
+      margin-bottom: 0.75rem;
+    }
+
+    .footer-links a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      transition: color 0.3s;
+    }
+
+    .footer-links a:hover {
+      color: var(--accent-primary);
+    }
+
+    .footer-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 2rem;
+      border-top: 1px solid var(--border-color);
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .footer-copy {
+      color: var(--text-muted);
+      font-size: 0.875rem;
+    }
+
+    .footer-social {
+      display: flex;
+      gap: 1rem;
+    }
+
+    .footer-social a {
+      width: 40px;
+      height: 40px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+      text-decoration: none;
+      transition: all 0.3s;
+    }
+
+    .footer-social a:hover {
+      border-color: var(--accent-primary);
+      color: var(--accent-primary);
+      background: var(--accent-dim);
+    }
+
+    /* Responsive */
+    @media (max-width: 1024px) {
+      .nav-links {
+        display: none;
+      }
+
+      .mobile-menu-btn {
+        display: block;
+      }
+
+      .hero-stats {
+        gap: 2rem;
+      }
+
+      .arch-layer {
+        flex-wrap: wrap;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .section-title {
+        font-size: 1.75rem;
+      }
+
+      .hero-title {
+        font-size: 2.5rem;
+      }
+
+      .hero-stats {
+        flex-direction: column;
+        gap: 1.5rem;
+      }
+
+      .deployment-tabs {
+        flex-direction: column;
+      }
+
+      .step {
+        flex-direction: column;
+        gap: 1rem;
+      }
+
+      .step:not(:last-child)::after {
+        display: none;
+      }
+
+      .footer-bottom {
+        flex-direction: column;
+        text-align: center;
+      }
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--bg-secondary);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-color);
+      border-radius: 4px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--accent-primary);
+    }
+  </style>
 </head>
 <body>
-  <div id="app">
-    <!-- Sidebar -->
-    <aside class="sidebar">
-      <div class="sidebar-header">
-        <div class="logo">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+  <!-- Background Effects -->
+  <div class="grid-bg"></div>
+  <div class="scanlines"></div>
+
+  <!-- Decorative Gears -->
+  <svg class="gear gear-1" viewBox="0 0 100 100" fill="none">
+    <circle cx="50" cy="50" r="15" stroke="currentColor" stroke-width="2"/>
+    <path d="M50 20v10M50 70v10M20 50h10M70 50h10M29 29l7 7M64 64l7 7M29 71l7-7M64 36l7-7" stroke="currentColor" stroke-width="4"/>
+    <circle cx="50" cy="50" r="40" stroke="currentColor" stroke-width="2" stroke-dasharray="10 5"/>
+  </svg>
+  <svg class="gear gear-2" viewBox="0 0 100 100" fill="none">
+    <circle cx="50" cy="50" r="15" stroke="currentColor" stroke-width="2"/>
+    <path d="M50 20v10M50 70v10M20 50h10M70 50h10M29 29l7 7M64 64l7 7M29 71l7-7M64 36l7-7" stroke="currentColor" stroke-width="4"/>
+    <circle cx="50" cy="50" r="40" stroke="currentColor" stroke-width="2" stroke-dasharray="10 5"/>
+  </svg>
+
+  <!-- Navigation -->
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="#" class="logo">
+        <div class="logo-icon">
+          <svg viewBox="0 0 100 100" fill="none">
+            <circle cx="50" cy="50" r="20" stroke="#ff6b35" stroke-width="3"/>
+            <path d="M50 15v15M50 70v15M15 50h15M70 50h15M28 28l10 10M62 62l10 10M28 72l10-10M62 38l10-10" stroke="#ff6b35" stroke-width="4"/>
+            <circle cx="50" cy="50" r="8" fill="#ff6b35"/>
           </svg>
-          <span>Task Orchestrator</span>
         </div>
-      </div>
+        <span class="logo-text">Task<span>Orchestrator</span></span>
+      </a>
       
-      <nav class="sidebar-nav">
-        <a href="#dashboard" class="nav-item active" data-tab="dashboard">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
-            <rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
-          </svg>
-          <span>总览面板</span>
-        </a>
-        <a href="#tasks" class="nav-item" data-tab="tasks">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M9 11l3 3L22 4M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
-          </svg>
-          <span>任务管理</span>
-          <span class="badge" id="pending-badge">0</span>
-        </a>
-        <a href="#workers" class="nav-item" data-tab="workers">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
-            <line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>
-          </svg>
-          <span>Worker 监控</span>
-        </a>
-        <a href="#queues" class="nav-item" data-tab="queues">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M4 6h16M4 12h16M4 18h16"/>
-          </svg>
-          <span>队列监控</span>
-        </a>
-        <a href="#demo" class="nav-item" data-tab="demo">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polygon points="5 3 19 12 5 21 5 3"/>
-          </svg>
-          <span>实时演示</span>
-        </a>
-      </nav>
+      <ul class="nav-links">
+        <li><a href="#features">功能特性</a></li>
+        <li><a href="#architecture">系统架构</a></li>
+        <li><a href="#tech-stack">技术栈</a></li>
+        <li><a href="#deployment">部署</a></li>
+        <li><a href="#installation">安装</a></li>
+        <li><a href="#docs">文档</a></li>
+      </ul>
 
-      <div class="sidebar-footer">
-        <a href="docs/index.html" class="nav-item" target="_blank">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M4 19.5A2.5 2.5 0 016.5 17H20M4 4v16l4-2 4 2 4-2 4 2V4a2 2 0 00-2-2H6a2 2 0 00-2 2z"/>
-          </svg>
-          <span>API 文档</span>
+      <div class="nav-cta">
+        <a href="https://github.com/kevin-claw-agent/task-orchestrator" target="_blank" class="btn btn-outline">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
+          GitHub
         </a>
-        <div class="connection-status">
-          <span class="status-indicator" id="connection-status"></span>
-          <span id="connection-text">连接中...</span>
+        <a href="#installation" class="btn btn-primary">开始使用</a>
+      </div>
+
+      <button class="mobile-menu-btn">☰</button>
+    </div>
+  </nav>
+
+  <main>
+    <!-- Hero Section -->
+    <section class="hero" id="hero">
+      <div class="container">
+        <div class="hero-content">
+          <div class="hero-badge">v1.0.0 Production Ready</div>
+          <h1 class="hero-title">
+            <span class="highlight">分布式</span>任务调度系统
+          </h1>
+          <p class="hero-subtitle">Task Orchestrator</p>
+          <p class="hero-desc">
+            生产级分布式任务编排框架，支持 Node.js 和 Python 多语言 Worker、
+            实时监控系统健康状况、优先级队列、延迟任务和幂等性保证。
+            为企业级工作负载设计的高可用任务处理平台。
+          </p>
+          <div class="hero-cta">
+            <a href="#installation" class="btn btn-primary">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+              </svg>
+              快速开始
+            </a>
+            <a href="docs/API.html" class="btn btn-secondary">查看文档</a>
+          </div>
+          
+          <div class="hero-stats">
+            <div class="stat-item">
+              <div class="stat-value">500+</div>
+              <div class="stat-label">任务/秒</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-value">99.9%</div>
+              <div class="stat-label">可用性</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-value">2</div>
+              <div class="stat-label">运行时支持</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-value">∞</div>
+              <div class="stat-label">水平扩展</div>
+            </div>
+          </div>
         </div>
       </div>
-    </aside>
+    </section>
 
-    <!-- Main Content -->
-    <main class="main-content">
-      <!-- Dashboard Tab -->
-      <section id="dashboard" class="tab-content active">
-        <header class="page-header">
-          <h1>总览面板</h1>
-          <p class="subtitle">实时监控任务执行状态和系统健康状况</p>
-        </header>
+    <!-- Features Section -->
+    <section class="features" id="features">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-label">Features</div>
+          <h2 class="section-title">核心功能特性</h2>
+          <p class="section-desc">为企业级分布式任务处理设计的完整功能集</p>
+        </div>
 
-        <div class="stats-grid">
-          <div class="stat-card">
-            <div class="stat-icon pending">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>
+        <div class="features-grid">
+          <div class="feature-card">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
+                <path d="M4 6h16M4 12h16M4 18h16"/>
               </svg>
             </div>
-            <div class="stat-info">
-              <span class="stat-value" id="stat-pending">0</span>
-              <span class="stat-label">待处理任务</span>
-            </div>
+            <h3 class="feature-title">优先级队列</h3>
+            <p class="feature-desc">
+              支持 1-10 级任务优先级，确保重要任务优先执行。自定义评分算法实现公平调度，
+              同优先级任务按 FIFO 顺序处理。
+            </p>
           </div>
-          <div class="stat-card">
-            <div class="stat-icon running">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M22 11.08V12a10 10 0 11-5.93-9.14"/>
-                <polyline points="22 4 12 14.01 9 11.01"/>
+
+          <div class="feature-card">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
+                <rect x="2" y="3" width="20" height="14" rx="2"/>
+                <line x1="8" y1="21" x2="16" y2="21"/>
+                <line x1="12" y1="17" x2="12" y2="21"/>
               </svg>
             </div>
-            <div class="stat-info">
-              <span class="stat-value" id="stat-running">0</span>
-              <span class="stat-label">运行中任务</span>
-            </div>
+            <h3 class="feature-title">多语言 Worker</h3>
+            <p class="feature-desc">
+              原生支持 Node.js 和 Python Worker，通过统一的注册机制处理不同类型任务。
+              可轻松扩展至 Go、Java 等其他运行时。
+            </p>
           </div>
-          <div class="stat-card">
-            <div class="stat-icon completed">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M22 11.08V12a10 10 0 11-5.93-9.14"/>
-                <polyline points="22 4 12 14.01 9 11.01"/>
-              </svg>
-            </div>
-            <div class="stat-info">
-              <span class="stat-value" id="stat-completed">0</span>
-              <span class="stat-label">已完成任务</span>
-            </div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-icon failed">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+
+          <div class="feature-card">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
                 <circle cx="12" cy="12" r="10"/>
-                <line x1="15" y1="9" x2="9" y2="15"/>
-                <line x1="9" y1="9" x2="15" y2="15"/>
+                <path d="M12 6v6l4 2"/>
               </svg>
             </div>
-            <div class="stat-info">
-              <span class="stat-value" id="stat-failed">0</span>
-              <span class="stat-label">失败任务</span>
+            <h3 class="feature-title">延迟任务</h3>
+            <p class="feature-desc">
+              支持定时任务和 Cron 表达式调度，按时区执行重复任务。
+              适用于定时报告、定期数据同步等场景。
+            </p>
+          </div>
+
+          <div class="feature-card">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              </svg>
+            </div>
+            <h3 class="feature-title">幂等性保证</h3>
+            <p class="feature-desc">
+              通过唯一幂等性密钥防止重复任务执行，自动清理过期密钥。
+              确保在网络波动或重试场景下的数据一致性。
+            </p>
+          </div>
+
+          <div class="feature-card">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
+                <path d="M22 11.08V12a10 10 0 11-5.93-9.14"/>
+                <polyline points="22 4 12 14.01 9 11.01"/>
+              </svg>
+            </div>
+            <h3 class="feature-title">智能重试</h3>
+            <p class="feature-desc">
+              支持指数退避、线性退避和固定间隔三种重试策略。
+              可针对任务类型配置最大重试次数和退避参数。
+            </p>
+          </div>
+
+          <div class="feature-card">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
+                <rect x="3" y="3" width="7" height="7"/>
+                <rect x="14" y="3" width="7" height="7"/>
+                <rect x="14" y="14" width="7" height="7"/>
+                <rect x="3" y="14" width="7" height="7"/>
+              </svg>
+            </div>
+            <h3 class="feature-title">实时监控</h3>
+            <p class="feature-desc">
+              Web Dashboard 提供实时任务状态、Worker 健康度和队列深度监控。
+              SSE 推送实现秒级数据更新，集成 Prometheus 指标导出。
+            </p>
+          </div>
+
+          <div class="feature-card">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
+                <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/>
+                <line x1="4" y1="22" x2="4" y2="15"/>
+              </svg>
+            </div>
+            <h3 class="feature-title">死信队列</h3>
+            <p class="feature-desc">
+              自动处理超过最大重试次数的失败任务，支持手动重试或批量清理。
+              防止故障任务阻塞队列，保障系统稳定性。
+            </p>
+          </div>
+
+          <div class="feature-card">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/>
+              </svg>
+            </div>
+            <h3 class="feature-title">管理 API</h3>
+            <p class="feature-desc">
+              完整的 RESTful Admin API 支持 Worker 优雅停机、队列暂停/恢复、
+              任务批量清理等运维操作，便于集成到现有运维体系。
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architecture Section -->
+    <section class="architecture" id="architecture">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-label">Architecture</div>
+          <h2 class="section-title">系统架构</h2>
+          <p class="section-desc">模块化设计，支持水平扩展和高可用部署</p>
+        </div>
+
+        <div class="architecture-diagram">
+          <!-- Client Layer -->
+          <div class="arch-layer">
+            <div class="arch-component">
+              <div class="arch-icon">🌐</div>
+              <div class="arch-name">REST API</div>
+              <div class="arch-port">Client</div>
+            </div>
+            <div class="arch-component">
+              <div class="arch-icon">💻</div>
+              <div class="arch-name">CLI Tool</div>
+              <div class="arch-port">Client</div>
+            </div>
+            <div class="arch-component">
+              <div class="arch-icon">📊</div>
+              <div class="arch-name">Web UI</div>
+              <div class="arch-port">Client</div>
             </div>
           </div>
-          <div class="stat-card">
-            <div class="stat-icon workers">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
-                <line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>
-              </svg>
-            </div>
-            <div class="stat-info">
-              <span class="stat-value" id="stat-workers">0</span>
-              <span class="stat-label">活跃 Worker</span>
+
+          <!-- API Gateway -->
+          <div class="arch-layer">
+            <div class="arch-component primary">
+              <div class="arch-icon">🔧</div>
+              <div class="arch-name">API Gateway</div>
+              <div class="arch-port">Port 3002</div>
             </div>
           </div>
-          <div class="stat-card">
-            <div class="stat-icon success-rate">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M12 20V10M18 20V4M6 20v-4"/>
-              </svg>
+
+          <!-- Data Layer -->
+          <div class="arch-layer">
+            <div class="arch-component">
+              <div class="arch-icon">🐘</div>
+              <div class="arch-name">PostgreSQL</div>
+              <div class="arch-port">State Store</div>
             </div>
-            <div class="stat-info">
-              <span class="stat-value" id="stat-success-rate">0%</span>
-              <span class="stat-label">成功率</span>
+            <div class="arch-component">
+              <div class="arch-icon">⚡</div>
+              <div class="arch-name">Redis</div>
+              <div class="arch-port">Queue/Broker</div>
+            </div>
+            <div class="arch-component">
+              <div class="arch-icon">📈</div>
+              <div class="arch-name">Prometheus</div>
+              <div class="arch-port">Metrics</div>
+            </div>
+          </div>
+
+          <!-- Worker Layer -->
+          <div class="arch-layer">
+            <div class="arch-component primary">
+              <div class="arch-icon">🟢</div>
+              <div class="arch-name">Node.js Worker</div>
+              <div class="arch-port">BullMQ</div>
+            </div>
+            <div class="arch-component primary">
+              <div class="arch-icon">🐍</div>
+              <div class="arch-name">Python Worker</div>
+              <div class="arch-port">HTTP API</div>
+            </div>
+            <div class="arch-component primary">
+              <div class="arch-icon">🔧</div>
+              <div class="arch-name">Node.js Worker</div>
+              <div class="arch-port">Handlers</div>
+            </div>
+          </div>
+
+          <!-- Dashboard -->
+          <div class="arch-layer">
+            <div class="arch-component">
+              <div class="arch-icon">📺</div>
+              <div class="arch-name">Dashboard</div>
+              <div class="arch-port">Port 3003 / SSE</div>
             </div>
           </div>
         </div>
+      </div>
+    </section>
 
-        <div class="dashboard-grid">
-          <div class="panel">
-            <div class="panel-header">
-              <h3>队列深度趋势</h3>
-              <div class="panel-actions">
-                <button class="btn-icon" data-range="1h">1小时</button>
-                <button class="btn-icon active" data-range="24h">24小时</button>
+    <!-- Tech Stack Section -->
+    <section class="tech-stack" id="tech-stack">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-label">Tech Stack</div>
+          <h2 class="section-title">技术栈</h2>
+          <p class="section-desc">基于成熟的开源技术构建</p>
+        </div>
+
+        <div class="tech-grid">
+          <div class="tech-category">
+            <h3 class="tech-category-title">
+              <span>⚡</span> 运行时
+            </h3>
+            <div class="tech-items">
+              <div class="tech-item">
+                <div class="tech-logo">🟢</div>
+                <div class="tech-info">
+                  <div class="tech-name">Node.js</div>
+                  <div class="tech-desc">API Server & Worker Runtime</div>
+                </div>
+              </div>
+              <div class="tech-item">
+                <div class="tech-logo">🐍</div>
+                <div class="tech-info">
+                  <div class="tech-name">Python</div>
+                  <div class="tech-desc">Alternative Worker Runtime</div>
+                </div>
+              </div>
+              <div class="tech-item">
+                <div class="tech-logo">📘</div>
+                <div class="tech-info">
+                  <div class="tech-name">TypeScript</div>
+                  <div class="tech-desc">Type-safe Development</div>
+                </div>
               </div>
             </div>
-            <div class="panel-body">
-              <canvas id="queue-chart" height="200"></canvas>
+          </div>
+
+          <div class="tech-category">
+            <h3 class="tech-category-title">
+              <span>🗄️</span> 数据存储
+            </h3>
+            <div class="tech-items">
+              <div class="tech-item">
+                <div class="tech-logo">🐘</div>
+                <div class="tech-info">
+                  <div class="tech-name">PostgreSQL</div>
+                  <div class="tech-desc">Primary State Store</div>
+                </div>
+              </div>
+              <div class="tech-item">
+                <div class="tech-logo">⚡</div>
+                <div class="tech-info">
+                  <div class="tech-name">Redis</div>
+                  <div class="tech-desc">Queue & Cache Layer</div>
+                </div>
+              </div>
+              <div class="tech-item">
+                <div class="tech-logo">📊</div>
+                <div class="tech-info">
+                  <div class="tech-name">BullMQ</div>
+                  <div class="tech-desc">Redis-based Queue</div>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div class="panel">
-            <div class="panel-header">
-              <h3>任务执行趋势</h3>
-              <span class="live-indicator">● 实时</span>
+          <div class="tech-category">
+            <h3 class="tech-category-title">
+              <span>🔧</span> 框架 & 库
+            </h3>
+            <div class="tech-items">
+              <div class="tech-item">
+                <div class="tech-logo">🚂</div>
+                <div class="tech-info">
+                  <div class="tech-name">Express</div>
+                  <div class="tech-desc">Web Framework</div>
+                </div>
+              </div>
+              <div class="tech-item">
+                <div class="tech-logo">✅</div>
+                <div class="tech-info">
+                  <div class="tech-name">Zod</div>
+                  <div class="tech-desc">Schema Validation</div>
+                </div>
+              </div>
+              <div class="tech-item">
+                <div class="tech-logo">🔗</div>
+                <div class="tech-info">
+                  <div class="tech-name">node-postgres</div>
+                  <div class="tech-desc">PostgreSQL Driver</div>
+                </div>
+              </div>
             </div>
-            <div class="panel-body">
-              <canvas id="tasks-chart" height="200"></canvas>
+          </div>
+
+          <div class="tech-category">
+            <h3 class="tech-category-title">
+              <span>📈</span> 监控 & 运维
+            </h3>
+            <div class="tech-items">
+              <div class="tech-item">
+                <div class="tech-logo">🔥</div>
+                <div class="tech-info">
+                  <div class="tech-name">Prometheus</div>
+                  <div class="tech-desc">Metrics Collection</div>
+                </div>
+              </div>
+              <div class="tech-item">
+                <div class="tech-logo">📊</div>
+                <div class="tech-info">
+                  <div class="tech-name">Grafana</div>
+                  <div class="tech-desc">Visualization</div>
+                </div>
+              </div>
+              <div class="tech-item">
+                <div class="tech-logo">🐳</div>
+                <div class="tech-info">
+                  <div class="tech-name">Docker</div>
+                  <div class="tech-desc">Containerization</div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
+      </div>
+    </section>
 
-        <div class="panel">
-          <div class="panel-header">
-            <h3>最近任务</h3>
-            <a href="#tasks" class="btn-link">查看全部 →</a>
+    <!-- Deployment Section -->
+    <section class="deployment" id="deployment">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-label">Deployment</div>
+          <h2 class="section-title">部署指南</h2>
+          <p class="section-desc">支持 Docker Compose 和 Kubernetes 两种部署方式</p>
+        </div>
+
+        <div class="deployment-tabs">
+          <button class="tab-btn active" onclick="switchTab('docker')">Docker Compose</button>
+          <button class="tab-btn" onclick="switchTab('kubernetes')">Kubernetes</button>
+        </div>
+
+        <div id="docker" class="tab-content active">
+          <div class="code-block">
+            <div class="code-header">
+              <span class="code-title">docker-compose.yml</span>
+              <button class="code-copy" onclick="copyCode(this)">复制</button>
+            </div>
+            <pre><code><span class="code-comment"># 快速启动所有服务</span>
+$ git clone https://github.com/kevin-claw-agent/task-orchestrator
+$ cd task-orchestrator/docker
+$ docker-compose up -d
+
+<span class="code-comment"># 查看服务状态</span>
+$ docker-compose ps
+
+<span class="code-comment"># 查看日志</span>
+$ docker-compose logs -f
+
+<span class="code-comment"># 扩容 Worker</span>
+$ docker-compose up -d --scale worker=5 --scale python-worker=3</code></pre>
           </div>
-          <div class="panel-body">
-            <table class="data-table" id="recent-tasks-table">
-              <thead>
-                <tr>
-                  <th>任务 ID</th>
-                  <th>类型</th>
-                  <th>状态</th>
-                  <th>优先级</th>
-                  <th>创建时间</th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-            </table>
+
+          <div class="code-block" style="margin-top: 1.5rem;">
+            <div class="code-header">
+              <span class="code-title">服务端口说明</span>
+            </div>
+            <pre><code>API Server        : http://localhost:3002    <span class="code-comment"># 任务 API</span>
+Dashboard         : http://localhost:3003    <span class="code-comment"># Web 监控面板</span>
+PostgreSQL        : localhost:5432           <span class="code-comment"># 数据库</span>
+Redis             : localhost:6379           <span class="code-comment"># 消息队列</span>
+Prometheus        : http://localhost:9090    <span class="code-comment"># 指标收集</span>
+Grafana           : http://localhost:3004    <span class="code-comment"># 可视化 (admin/admin)</span></code></pre>
           </div>
         </div>
-      </section>
 
-      <!-- Tasks Tab -->
-      <section id="tasks" class="tab-content">
-        <header class="page-header">
-          <h1>任务管理</h1>
-          <div class="header-actions">
-            <button class="btn btn-primary" id="btn-create-task">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+        <div id="kubernetes" class="tab-content">
+          <div class="code-block">
+            <div class="code-header">
+              <span class="code-title">k8s-deployment.yaml</span>
+              <button class="code-copy" onclick="copyCode(this)">复制</button>
+            </div>
+            <pre><code><span class="code-comment"># 创建命名空间</span>
+$ kubectl create namespace task-orchestrator
+
+<span class="code-comment"># 应用配置</span>
+$ kubectl apply -f k8s/configmap.yaml
+$ kubectl apply -f k8s/secrets.yaml
+$ kubectl apply -f k8s/postgres.yaml
+$ kubectl apply -f k8s/redis.yaml
+$ kubectl apply -f k8s/deployment.yaml
+$ kubectl apply -f k8s/worker-deployment.yaml
+$ kubectl apply -f k8s/service.yaml
+$ kubectl apply -f k8s/hpa.yaml
+
+<span class="code-comment"># 查看部署状态</span>
+$ kubectl get pods -n task-orchestrator
+$ kubectl get svc -n task-orchestrator
+
+<span class="code-comment"># 自动扩缩容 (HPA)</span>
+$ kubectl get hpa -n task-orchestrator</code></pre>
+          </div>
+
+          <div class="code-block" style="margin-top: 1.5rem;">
+            <div class="code-header">
+              <span class="code-title">资源配额</span>
+            </div>
+            <pre><code>API Server  : <span class="code-number">3</span>  replicas  (CPU: <span class="code-number">250m-500m</span>, Memory: <span class="code-number">256Mi-512Mi</span>)
+Worker      : <span class="code-number">5-50</span> replicas (CPU: <span class="code-number">250m-500m</span>, Memory: <span class="code-number">256Mi-512Mi</span>)
+Dashboard   : <span class="code-number">2</span>  replicas  (CPU: <span class="code-number">100m-200m</span>, Memory: <span class="code-number">128Mi-256Mi</span>)
+PostgreSQL  : <span class="code-number">1</span>  instance  (Storage: <span class="code-number">10Gi</span>)
+Redis       : <span class="code-number">1</span>  instance  (Memory: <span class="code-number">256Mi</span>)</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Installation Section -->
+    <section class="installation" id="installation">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-label">Installation</div>
+          <h2 class="section-title">安装步骤</h2>
+          <p class="section-desc">本地开发和生产环境配置指南</p>
+        </div>
+
+        <div class="steps">
+          <div class="step">
+            <div class="step-number">1</div>
+            <div class="step-content">
+              <h3 class="step-title">克隆仓库</h3>
+              <p class="step-desc">从 GitHub 克隆项目代码到本地</p>
+              <div class="step-code">git clone https://github.com/kevin-claw-agent/task-orchestrator.git
+cd task-orchestrator</div>
+            </div>
+          </div>
+
+          <div class="step">
+            <div class="step-number">2</div>
+            <div class="step-content">
+              <h3 class="step-title">安装依赖</h3>
+              <p class="step-desc">安装 Node.js 项目依赖</p>
+              <div class="step-code">npm install</div>
+            </div>
+          </div>
+
+          <div class="step">
+            <div class="step-number">3</div>
+            <div class="step-content">
+              <h3 class="step-title">配置数据库</h3>
+              <p class="step-desc">使用 Docker 启动 PostgreSQL 和 Redis，或配置现有实例</p>
+              <div class="step-code">docker run -d --name postgres -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16-alpine
+docker run -d --name redis -p 6379:6379 redis:7-alpine</div>
+            </div>
+          </div>
+
+          <div class="step">
+            <div class="step-number">4</div>
+            <div class="step-content">
+              <h3 class="step-title">初始化数据库</h3>
+              <p class="step-desc">执行 schema.sql 创建数据表</p>
+              <div class="step-code">psql -h localhost -U postgres -f schema.sql</div>
+            </div>
+          </div>
+
+          <div class="step">
+            <div class="step-number">5</div>
+            <div class="step-content">
+              <h3 class="step-title">配置环境变量</h3>
+              <p class="step-desc">创建 .env 文件配置连接信息</p>
+              <div class="step-code">DATABASE_URL=postgresql://postgres:postgres@localhost:5432/task_orchestrator
+REDIS_URL=redis://localhost:6379
+PORT=3002
+DASHBOARD_PORT=3003</div>
+            </div>
+          </div>
+
+          <div class="step">
+            <div class="step-number">6</div>
+            <div class="step-content">
+              <h3 class="step-title">启动服务</h3>
+              <p class="step-desc">分别启动 API 服务、Worker 和 Dashboard</p>
+              <div class="step-code"><span class="code-comment"># Terminal 1: API Server</span>
+npm run dev
+
+<span class="code-comment"># Terminal 2: Worker</span>
+npm run worker
+
+<span class="code-comment"># Terminal 3: Dashboard</span>
+npx tsx src/dashboard/index.ts</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Documentation Section -->
+    <section class="documentation" id="docs">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-label">Documentation</div>
+          <h2 class="section-title">文档资源</h2>
+          <p class="section-desc">深入了解 Task Orchestrator 的使用和配置</p>
+        </div>
+
+        <div class="docs-grid">
+          <a href="docs/API.html" class="doc-card">
+            <div class="doc-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
+                <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="16" y1="13" x2="8" y2="13"/>
+                <line x1="16" y1="17" x2="8" y2="17"/>
+                <polyline points="10 9 9 9 8 9"/>
               </svg>
-              创建任务
-            </button>
-          </div>
-        </header>
+            </div>
+            <h3 class="doc-title">API 文档</h3>
+            <p class="doc-desc">完整的 RESTful API 参考，包括任务管理、Admin API 和 Dashboard WebSocket 协议。</p>
+            <div class="doc-link">
+              查看文档 →
+            </div>
+          </a>
 
-        <div class="filter-bar">
-          <div class="search-box">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+          <a href="docs/ARCHITECTURE.html" class="doc-card">
+            <div class="doc-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
+                <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+                <polyline points="2 17 12 22 22 17"/>
+                <polyline points="2 12 12 17 22 12"/>
+              </svg>
+            </div>
+            <h3 class="doc-title">架构设计</h3>
+            <p class="doc-desc">系统架构详解、数据流图、Worker 运行时设计、扩展模式和性能特性。</p>
+            <div class="doc-link">
+              查看文档 →
+            </div>
+          </a>
+
+          <a href="docs/DEPLOYMENT.html" class="doc-card">
+            <div class="doc-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
+                <path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/>
+                <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+                <line x1="12" y1="22.08" x2="12" y2="12"/>
+              </svg>
+            </div>
+            <h3 class="doc-title">部署指南</h3>
+            <p class="doc-desc">详细的 Docker Compose 和 Kubernetes 部署说明，包含高可用配置和监控告警设置。</p>
+            <div class="doc-link">
+              查看文档 →
+            </div>
+          </a>
+
+          <a href="https://github.com/kevin-claw-agent/task-orchestrator" target="_blank" class="doc-card">
+            <div class="doc-icon">
+              <svg viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
+              </svg>
+            </div>
+            <h3 class="doc-title">GitHub 仓库</h3>
+            <p class="doc-desc">源代码、Issue 追踪、贡献指南和最新发布版本。欢迎 Star 和 Fork！</p>
+            <div class="doc-link">
+              访问 GitHub →
+            </div>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer>
+    <div class="container">
+      <div class="footer-content">
+        <div class="footer-brand">
+          <div class="footer-logo">Task<span>Orchestrator</span></div>
+          <p class="footer-desc">
+            生产级分布式任务编排框架，为企业级工作负载设计。
+            支持多语言 Worker、实时监控和高可用部署。
+          </p>
+        </div>
+
+        <div class="footer-links">
+          <h4>产品</h4>
+          <ul>
+            <li><a href="#features">功能特性</a></li>
+            <li><a href="#architecture">系统架构</a></li>
+            <li><a href="#tech-stack">技术栈</a></li>
+            <li><a href="#deployment">部署指南</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-links">
+          <h4>资源</h4>
+          <ul>
+            <li><a href="docs/API.html">API 文档</a></li>
+            <li><a href="docs/ARCHITECTURE.html">架构设计</a></li>
+            <li><a href="docs/DEPLOYMENT.html">部署指南</a></li>
+            <li><a href="https://github.com/kevin-claw-agent/task-orchestrator/blob/main/README.md">README</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-links">
+          <h4>社区</h4>
+          <ul>
+            <li><a href="https://github.com/kevin-claw-agent/task-orchestrator" target="_blank">GitHub</a></li>
+            <li><a href="https://github.com/kevin-claw-agent/task-orchestrator/issues" target="_blank">Issues</a></li>
+            <li><a href="https://github.com/kevin-claw-agent/task-orchestrator/discussions" target="_blank">Discussions</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <p class="footer-copy">© 2024 Task Orchestrator. Released under MIT License.</p>
+        <div class="footer-social">
+          <a href="https://github.com/kevin-claw-agent/task-orchestrator" target="_blank" title="GitHub">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
             </svg>
-            <input type="text" id="task-search" placeholder="搜索任务 ID 或类型...">
-          </div>
-          <select class="select" id="filter-status">
-            <option value="">所有状态</option>
-            <option value="pending">待处理</option>
-            <option value="running">运行中</option>
-            <option value="completed">已完成</option>
-            <option value="failed">失败</option>
-            <option value="cancelled">已取消</option>
-          </select>
-          <select class="select" id="filter-type">
-            <option value="">所有类型</option>
-          </select>
-          <button class="btn btn-secondary" id="btn-refresh-tasks">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/>
-            </svg>
-            刷新
-          </button>
-        </div>
-
-        <div class="panel">
-          <div class="panel-body">
-            <table class="data-table" id="tasks-table">
-              <thead>
-                <tr>
-                  <th>任务 ID</th>
-                  <th>类型</th>
-                  <th>状态</th>
-                  <th>优先级</th>
-                  <th>重试次数</th>
-                  <th>创建时间</th>
-                  <th>操作</th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-            </table>
-          </div>
-          <div class="panel-footer">
-            <div class="pagination">
-              <button class="btn-icon" id="btn-prev" disabled>← 上一页</button>
-              <span class="page-info">第 <span id="page-current">1</span> 页</span>
-              <button class="btn-icon" id="btn-next">下一页 →</button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Workers Tab -->
-      <section id="workers" class="tab-content">
-        <header class="page-header">
-          <h1>Worker 监控</h1>
-          <p class="subtitle">实时监控 Worker 节点状态和负载情况</p>
-        </header>
-
-        <div class="workers-grid" id="workers-grid">
-          <!-- Worker cards will be dynamically inserted here -->
-        </div>
-
-        <div class="panel">
-          <div class="panel-header">
-            <h3>Worker 列表</h3>
-          </div>
-          <div class="panel-body">
-            <table class="data-table" id="workers-table">
-              <thead>
-                <tr>
-                  <th>Worker ID</th>
-                  <th>名称</th>
-                  <th>运行时</th>
-                  <th>并发数</th>
-                  <th>状态</th>
-                  <th>最后心跳</th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- Queues Tab -->
-      <section id="queues" class="tab-content">
-        <header class="page-header">
-          <h1>队列监控</h1>
-          <p class="subtitle">队列深度、延迟分布和失败任务分析</p>
-        </header>
-
-        <div class="dashboard-grid">
-          <div class="panel">
-            <div class="panel-header">
-              <h3>队列深度实时图表</h3>
-            </div>
-            <div class="panel-body">
-              <canvas id="queue-depth-chart" height="250"></canvas>
-            </div>
-          </div>
-
-          <div class="panel">
-            <div class="panel-header">
-              <h3>任务成功率统计</h3>
-            </div>
-            <div class="panel-body">
-              <canvas id="success-rate-chart" height="250"></canvas>
-            </div>
-          </div>
-        </div>
-
-        <div class="panel">
-          <div class="panel-header">
-            <h3>延迟分布直方图</h3>
-          </div>
-          <div class="panel-body">
-            <canvas id="latency-chart" height="200"></canvas>
-          </div>
-        </div>
-
-        <div class="panel">
-          <div class="panel-header">
-            <h3>失败任务列表</h3>
-            <button class="btn btn-danger btn-sm" id="btn-retry-all">全部重试</button>
-          </div>
-          <div class="panel-body">
-            <table class="data-table" id="failed-tasks-table">
-              <thead>
-                <tr>
-                  <th>任务 ID</th>
-                  <th>类型</th>
-                  <th>失败原因</th>
-                  <th>失败时间</th>
-                  <th>操作</th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- Demo Tab -->
-      <section id="demo" class="tab-content">
-        <header class="page-header">
-          <h1>实时演示</h1>
-          <p class="subtitle">一键运行演示任务，实时观察执行过程</p>
-        </header>
-
-        <div class="demo-section">
-          <div class="demo-presets">
-            <h3>选择演示场景</h3>
-            <div class="preset-grid">
-              <button class="preset-card" data-preset="simple">
-                <div class="preset-icon">⚡</div>
-                <h4>简单任务</h4>
-                <p>创建单个任务并观察执行流程</p>
-              </button>
-              <button class="preset-card" data-preset="batch">
-                <div class="preset-icon">📦</div>
-                <h4>批量任务</h4>
-                <p>同时创建 10 个任务测试并发处理</p>
-              </button>
-              <button class="preset-card" data-preset="priority">
-                <div class="preset-icon">🎯</div>
-                <h4>优先级测试</h4>
-                <p>不同优先级任务的执行顺序</p>
-              </button>
-              <button class="preset-card" data-preset="retry">
-                <div class="preset-icon">🔄</div>
-                <h4>重试机制</h4>
-                <p>模拟失败任务的重试过程</p>
-              </button>
-            </div>
-          </div>
-
-          <div class="demo-console">
-            <div class="console-header">
-              <h3>执行日志</h3>
-              <div class="console-actions">
-                <button class="btn btn-sm" id="btn-clear-logs">清空</button>
-                <button class="btn btn-primary btn-sm" id="btn-run-demo" disabled>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polygon points="5 3 19 12 5 21 5 3"/>
-                  </svg>
-                  运行演示
-                </button>
-              </div>
-            </div>
-            <div class="console-body" id="demo-logs">
-              <div class="log-entry info">
-                <span class="log-time">[系统]</span>
-                <span class="log-message">请选择一个演示场景并点击"运行演示"</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="panel">
-          <div class="panel-header">
-            <h3>实时进度</h3>
-          </div>
-          <div class="panel-body">
-            <div class="progress-stats" id="demo-progress-stats">
-              <div class="progress-stat">
-                <span class="progress-value" id="demo-total">0</span>
-                <span class="progress-label">总任务</span>
-              </div>
-              <div class="progress-stat">
-                <span class="progress-value" id="demo-completed">0</span>
-                <span class="progress-label">已完成</span>
-              </div>
-              <div class="progress-stat">
-                <span class="progress-value" id="demo-failed">0</span>
-                <span class="progress-label">失败</span>
-              </div>
-            </div>
-            <div class="progress-bar">
-              <div class="progress-fill" id="demo-progress-fill" style="width: 0%"></div>
-            </div>
-          </div>
-        </div>
-      </section>
-    </main>
-
-    <!-- Task Detail Modal -->
-    <div class="modal" id="task-detail-modal">
-      <div class="modal-overlay"></div>
-      <div class="modal-content">
-        <div class="modal-header">
-          <h3>任务详情</h3>
-          <button class="btn-icon modal-close">&times;</button>
-        </div>
-        <div class="modal-body" id="task-detail-content">
-          <!-- Dynamic content -->
-        </div>
-        <div class="modal-footer">
-          <button class="btn btn-secondary modal-close">关闭</button>
-          <button class="btn btn-danger" id="btn-cancel-task" style="display: none;">取消任务</button>
-          <button class="btn btn-primary" id="btn-retry-task" style="display: none;">重试任务</button>
+          </a>
         </div>
       </div>
     </div>
+  </footer>
 
-    <!-- Create Task Modal -->
-    <div class="modal" id="create-task-modal">
-      <div class="modal-overlay"></div>
-      <div class="modal-content">
-        <div class="modal-header">
-          <h3>创建新任务</h3>
-          <button class="btn-icon modal-close">&times;</button>
-        </div>
-        <div class="modal-body">
-          <form id="create-task-form">
-            <div class="form-group">
-              <label>任务类型 <span class="required">*</span></label>
-              <select class="select" name="type" required>
-                <option value="">选择类型...</option>
-                <option value="email.send">email.send - 发送邮件</option>
-                <option value="image.process">image.process - 图片处理</option>
-                <option value="data.sync">data.sync - 数据同步</option>
-                <option value="webhook.call">webhook.call - Webhook 调用</option>
-                <option value="report.generate">report.generate - 生成报告</option>
-                <option value="custom">custom - 自定义</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>Payload (JSON) <span class="required">*</span></label>
-              <textarea class="textarea code" name="payload" rows="6" placeholder="{ &quot;key&quot;: &quot;value&quot; }" required>{
-  "message": "Hello World"
-}</textarea>
-            </div>
-            <div class="form-row">
-              <div class="form-group">
-                <label>优先级 (1-10)</label>
-                <input type="number" class="input" name="priority" min="1" max="10" value="5">
-              </div>
-              <div class="form-group">
-                <label>最大重试次数</label>
-                <input type="number" class="input" name="maxRetries" min="0" max="10" value="3">
-              </div>
-            </div>
-            <div class="form-group">
-              <label>计划执行时间 (可选)</label>
-              <input type="datetime-local" class="input" name="scheduledAt">
-            </div>
-          </form>
-        </div>
-        <div class="modal-footer">
-          <button class="btn btn-secondary modal-close">取消</button>
-          <button class="btn btn-primary" id="btn-submit-task">创建任务</button>
-        </div>
-      </div>
-    </div>
-  </div>
+  <script>
+    // Tab switching
+    function switchTab(tabName) {
+      // Update buttons
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('active');
+      });
+      event.target.classList.add('active');
 
-  <script src="app.js"></script>
+      // Update content
+      document.querySelectorAll('.tab-content').forEach(content => {
+        content.classList.remove('active');
+      });
+      document.getElementById(tabName).classList.add('active');
+    }
+
+    // Copy code functionality
+    function copyCode(btn) {
+      const codeBlock = btn.closest('.code-block').querySelector('code');
+      const text = codeBlock.innerText;
+      
+      navigator.clipboard.writeText(text).then(() => {
+        const originalText = btn.textContent;
+        btn.textContent = '已复制!';
+        setTimeout(() => {
+          btn.textContent = originalText;
+        }, 2000);
+      });
+    }
+
+    // Smooth scroll for navigation links
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+      anchor.addEventListener('click', function (e) {
+        e.preventDefault();
+        const target = document.querySelector(this.getAttribute('href'));
+        if (target) {
+          target.scrollIntoView({
+            behavior: 'smooth',
+            block: 'start'
+          });
+        }
+      });
+    });
+
+    // Navbar background on scroll
+    window.addEventListener('scroll', () => {
+      const navbar = document.querySelector('.navbar');
+      if (window.scrollY > 50) {
+        navbar.style.background = 'rgba(13, 13, 13, 0.98)';
+      } else {
+        navbar.style.background = 'rgba(13, 13, 13, 0.95)';
+      }
+    });
+  </script>
 </body>
 </html>
